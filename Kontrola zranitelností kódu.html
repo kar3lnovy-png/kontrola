@@ -1,0 +1,1869 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Kontrola zranitelností kódu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f4f5f2; --surface:#ffffff; --surface2:#eceee9; --ink:#161a17; --ink2:#4c554e; --line:#d8dcd4;
+    --accent:#0e7a5f; --accent-ink:#ffffff;
+    --crit:#b3261e; --crit-bg:#fbeae8;
+    --high:#c2410c; --high-bg:#fdf0e6;
+    --med:#92600a; --med-bg:#fdf6dd;
+    --low:#1d5fa8; --low-bg:#e8f1fb;
+    --info:#5b6660; --info-bg:#eceee9;
+    --ok:#0e7a5f; --ok-bg:#e2f2ec;
+    --code-bg:#141815; --code-ink:#e8ece7;
+    --shadow:0 1px 2px rgba(20,26,22,.06),0 8px 28px rgba(20,26,22,.07);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101311; --surface:#171b18; --surface2:#1f2420; --ink:#e9ede9; --ink2:#a7b0a8; --line:#2c332d;
+      --accent:#2fbf97; --accent-ink:#0b1512;
+      --crit:#ff8a80; --crit-bg:#3a1d1a;
+      --high:#ffb27a; --high-bg:#38251a;
+      --med:#ffd97a; --med-bg:#332c14;
+      --low:#8fc1f5; --low-bg:#1a2a3d;
+      --info:#a7b0a8; --info-bg:#232824;
+      --ok:#2fbf97; --ok-bg:#14302a;
+      --code-bg:#0b0e0c; --code-ink:#dfe6df;
+      --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important; animation:none!important} }
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:"Archivo",-apple-system,"Segoe UI",sans-serif;line-height:1.15;margin:0}
+  code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  button,[role="button"],select,input,textarea{font:inherit}
+  button{min-height:44px;cursor:pointer}
+  a{color:var(--accent)}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 20px 72px}
+
+  /* ---------- hero ---------- */
+  header{padding:44px 0 8px}
+  .hero-top{display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap}
+  .shield{flex:0 0 auto;width:56px;height:56px;border-radius:16px;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+  .shield svg{width:30px;height:30px}
+  h1{font-size:clamp(28px,5vw,42px);font-weight:800;letter-spacing:-.02em}
+  .lede{color:var(--ink2);font-size:clamp(16px,2.4vw,18px);max-width:640px;margin:10px 0 0}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+  .chip b{color:var(--ink)}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+  /* ---------- input card ---------- */
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:26px;overflow:hidden}
+  .tabs{display:flex;gap:4px;padding:10px 10px 0;flex-wrap:wrap}
+  .tab{border:1px solid transparent;background:transparent;color:var(--ink2);border-radius:10px 10px 0 0;padding:10px 16px;font-weight:700;font-size:15px;min-height:44px}
+  .tab[aria-selected="true"]{background:var(--surface2);color:var(--ink);border-color:var(--line);border-bottom-color:var(--surface2)}
+  .tabbody{background:var(--surface2);border-top:1px solid var(--line);padding:20px}
+  .drop{border:2px dashed var(--line);border-radius:12px;background:var(--surface);padding:30px 18px;text-align:center;transition:border-color .15s,background .15s}
+  .drop.drag{border-color:var(--accent);background:var(--ok-bg)}
+  .drop p{margin:6px 0;color:var(--ink2)}
+  .drop strong{color:var(--ink)}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;padding:10px 18px;min-height:44px;text-decoration:none}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.primary:disabled{opacity:.55;cursor:wait}
+  .btn:active{transform:translateY(1px)}
+  .filelist{margin-top:14px;display:none}
+  .filelist.show{display:block}
+  .filelist ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+  .filelist li{display:flex;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13.5px}
+  .filelist .fname{font-family:"IBM Plex Mono",monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .filelist .fsize{color:var(--ink2);flex:0 0 auto}
+  textarea.codein{width:100%;min-height:220px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--code-ink);padding:14px;font-family:"IBM Plex Mono",monospace;font-size:13.5px;line-height:1.6;resize:vertical}
+  .fieldrow{display:flex;gap:10px;flex-wrap:wrap}
+  .field{flex:1 1 220px}
+  .field label{display:block;font-weight:700;font-size:13.5px;margin-bottom:6px}
+  .field input[type="text"],.field input[type="url"]{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:11px 13px;min-height:44px}
+  .hint{font-size:13.5px;color:var(--ink2);margin-top:10px}
+  .status{display:none;margin-top:14px;border-radius:10px;padding:12px 14px;font-size:14.5px;font-weight:600}
+  .status.show{display:block}
+  .status.err{background:var(--crit-bg);color:var(--crit)}
+  .status.info{background:var(--low-bg);color:var(--low)}
+  .status.okk{background:var(--ok-bg);color:var(--ok)}
+  .progress{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:10px;display:none}
+  .progress.show{display:block}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .privacy{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:14px;color:var(--ink2)}
+  .privacy svg{flex:0 0 auto;margin-top:2px}
+
+  /* ---------- results ---------- */
+  #results{display:none;margin-top:30px}
+  #results.show{display:block}
+  .scorecard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+  .score-ring{position:relative;width:118px;height:118px;flex:0 0 auto}
+  .score-ring svg{transform:rotate(-90deg)}
+  .score-num{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .score-num b{font-family:"Archivo",sans-serif;font-size:34px;font-weight:800;line-height:1}
+  .score-num span{font-size:11.5px;color:var(--ink2);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+  .score-side{flex:1 1 300px;min-width:260px}
+  .score-side h2{font-size:21px;font-weight:800}
+  .score-side p{color:var(--ink2);margin:6px 0 0}
+  .sevcounts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .sevcount{border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:700;border:1px solid var(--line);background:var(--surface)}
+  .sevcount.crit{background:var(--crit-bg);color:var(--crit);border-color:transparent}
+  .sevcount.high{background:var(--high-bg);color:var(--high);border-color:transparent}
+  .sevcount.med{background:var(--med-bg);color:var(--med);border-color:transparent}
+  .sevcount.low{background:var(--low-bg);color:var(--low);border-color:transparent}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:20px 0 6px}
+  .toolbar .spacer{flex:1}
+  .fbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;min-height:40px}
+  .fbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .searchbox{flex:1 1 180px;max-width:300px}
+  .searchbox input{width:100%;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);padding:9px 15px;min-height:40px}
+  .grouptitle{font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);margin:26px 0 10px}
+  .finding{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .finding-head{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+  .badge{flex:0 0 auto;border-radius:7px;padding:3px 9px;font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;margin-top:2px}
+  .badge.crit{background:var(--crit-bg);color:var(--crit)}
+  .badge.high{background:var(--high-bg);color:var(--high)}
+  .badge.med{background:var(--med-bg);color:var(--med)}
+  .badge.low{background:var(--low-bg);color:var(--low)}
+  .badge.info{background:var(--info-bg);color:var(--info)}
+  .finding h3{font-size:16.5px;font-weight:700;flex:1 1 240px}
+  .loc{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink2);word-break:break-all}
+  .snippet{background:var(--code-bg);color:var(--code-ink);border-radius:9px;padding:11px 13px;margin:12px 0;font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+  .snippet .ln{opacity:.45;user-select:none}
+  .finding p{margin:8px 0 0;font-size:14.5px}
+  .finding .fix{background:var(--ok-bg);border-radius:9px;padding:10px 13px;margin-top:10px;font-size:14.5px}
+  .finding .fix b{color:var(--ok)}
+  .cat{font-size:12.5px;font-weight:700;color:var(--ink2)}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .tag{font-size:11.5px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--ink2);background:var(--surface2);white-space:nowrap}
+  .tag.warn{background:var(--med-bg);color:var(--med);border-color:transparent}
+  .tag.testc{background:var(--low-bg);color:var(--low);border-color:transparent}
+  .clean{background:var(--ok-bg);border-radius:var(--radius);padding:26px;text-align:center;margin-top:20px}
+  .clean h2{color:var(--ok);font-size:22px}
+  .clean p{color:var(--ink2);margin:8px auto 0;max-width:520px}
+  .empty-note{color:var(--ink2);text-align:center;padding:22px 0}
+
+  /* ---------- info sections ---------- */
+  section.info{margin-top:46px}
+  section.info h2{font-size:24px;font-weight:800;letter-spacing:-.01em}
+  section.info>p{color:var(--ink2);max-width:680px;margin:8px 0 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .card h3 svg{color:var(--accent);flex:0 0 auto}
+  .card p{color:var(--ink2);font-size:14px;margin:7px 0 0}
+  .card .cnt{margin-left:auto;font-size:12px;font-weight:800;background:var(--surface2);border-radius:99px;padding:2px 9px;color:var(--ink2)}
+  .langs{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+  .langs span{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600;font-family:"IBM Plex Mono",monospace}
+  .limits{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:18px}
+  .limits ul{margin:8px 0 0;padding-left:20px;color:var(--ink2);font-size:14.5px}
+  .limits li{margin:4px 0}
+  footer{margin-top:52px;border-top:1px solid var(--line);padding-top:18px;color:var(--ink2);font-size:13.5px}
+  @media (max-width:560px){
+    .wrap{padding:0 14px 56px}
+    header{padding-top:28px}
+    .scorecard{padding:18px}
+    .tabbody{padding:16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="hero-top">
+      <div class="shield" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.6v5.2c0 4.6-3 8-7 9.7-4-1.7-7-5.1-7-9.7V5.6L12 3z"/><path d="M9.2 12l2 2 3.6-3.8"/></svg>
+      </div>
+      <div>
+        <h1>Kontrola zranitelností kódu</h1>
+        <p class="lede">Nahrajte kód z AI nástroje, vložte úryvek, nebo zadejte odkaz na GitHub — během pár sekund projdeme kód sadou bezpečnostních pravidel a ukážeme, co je potřeba opravit dřív, než to půjde ven.</p>
+      </div>
+    </div>
+    <div class="hero-meta">
+      <span class="chip"><span class="dot"></span><b id="ruleCount">–</b>&nbsp;kontrolních pravidel</span>
+      <span class="chip">Jazyky: <b>JS · TS · Python · PHP · Java · Go · Ruby · C# · a další</b></span>
+      <span class="chip">Analýza běží <b>přímo ve vašem prohlížeči</b></span>
+    </div>
+  </header>
+
+  <!-- ============ INPUT ============ -->
+  <div class="panel" id="inputPanel">
+    <div class="tabs" role="tablist" aria-label="Způsob zadání kódu">
+      <button class="tab" role="tab" id="tab-files" aria-selected="true" aria-controls="pane-files">Nahrát soubory</button>
+      <button class="tab" role="tab" id="tab-paste" aria-selected="false" aria-controls="pane-paste">Vložit kód</button>
+      <button class="tab" role="tab" id="tab-github" aria-selected="false" aria-controls="pane-github">GitHub repozitář</button>
+    </div>
+
+    <div class="tabbody">
+      <!-- files -->
+      <div id="pane-files" role="tabpanel" aria-labelledby="tab-files">
+        <div class="drop" id="dropZone">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg>
+          <p><strong>Přetáhněte sem soubory</strong> nebo celou složku projektu</p>
+          <p>Podporujeme běžné zdrojové soubory i konfigurační soubory (.env, package.json, requirements.txt…). Soubory nad 512 kB se přeskočí.</p>
+          <div class="btnrow">
+            <button class="btn primary" id="pickFiles" type="button">Vybrat soubory</button>
+            <button class="btn" id="pickFolder" type="button">Vybrat složku</button>
+            <button class="btn" id="demoBtn" type="button">Vyzkoušet na ukázce</button>
+          </div>
+          <input type="file" id="fileInput" multiple hidden />
+          <input type="file" id="folderInput" webkitdirectory hidden />
+        </div>
+        <div class="filelist" id="fileList"><ul id="fileListUl"></ul></div>
+      </div>
+
+      <!-- paste -->
+      <div id="pane-paste" role="tabpanel" aria-labelledby="tab-paste" hidden>
+        <div class="fieldrow" style="margin-bottom:10px">
+          <div class="field">
+            <label for="pasteName">Název souboru (kvůli rozpoznání jazyka)</label>
+            <input type="text" id="pasteName" value="kod.js" placeholder="např. app.py, index.php, main.go…" />
+          </div>
+        </div>
+        <textarea class="codein" id="pasteArea" spellcheck="false" placeholder="// Sem vložte kód ke kontrole…"></textarea>
+        <div class="btnrow" style="justify-content:flex-start">
+          <button class="btn primary" id="scanPaste" type="button">Zkontrolovat vložený kód</button>
+        </div>
+      </div>
+
+      <!-- github -->
+      <div id="pane-github" role="tabpanel" aria-labelledby="tab-github" hidden>
+        <div class="fieldrow">
+          <div class="field" style="flex:2 1 320px">
+            <label for="ghUrl">Odkaz na veřejný GitHub repozitář</label>
+            <input type="url" id="ghUrl" placeholder="https://github.com/uzivatel/projekt" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="ghBranch">Větev (nepovinné)</label>
+            <input type="text" id="ghBranch" placeholder="výchozí větev" autocomplete="off" />
+          </div>
+        </div>
+        <div class="btnrow" style="justify-content:flex-start">
+          <button class="btn primary" id="scanGithub" type="button">Načíst a zkontrolovat</button>
+        </div>
+        <p class="hint">Funguje pro veřejné repozitáře. Stáhne se strom souborů a zkontrolují se zdrojové soubory (max. 80 souborů, každý do 300 kB). Soukromé repozitáře prohlížeč bez přihlášení nepřečte — ty nahrajte jako soubory.</p>
+      </div>
+
+      <div class="progress" id="progress"><i id="progressBar"></i></div>
+      <div class="status" id="status" role="status"></div>
+
+      <div class="privacy">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+        <span>Kód se nikam neposílá — celá kontrola probíhá lokálně ve vašem prohlížeči. Výjimkou je jen stažení souborů z GitHubu, které si stránka vyžádá z GitHub API.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ RESULTS ============ -->
+  <div id="results" aria-live="polite"></div>
+
+  <!-- ============ WHAT WE CHECK ============ -->
+  <section class="info">
+    <h2>Co kontrolujeme</h2>
+    <p>Kontrola běží proti sadě více než stovky pravidel mapovaných na OWASP Top 10 a katalog CWE. Pravidla jsou jazykově neutrální tam, kde to jde, a doplněná o kontroly specifické pro jednotlivé jazyky a frameworky. Každý nález obsahuje vysvětlení rizika a konkrétní doporučenou opravu.</p>
+    <div class="grid" id="catGrid"></div>
+    <div class="langs" id="langChips"></div>
+  </section>
+
+  <section class="info">
+    <h2>Jak číst výsledky</h2>
+    <p>Bezpečnostní skóre začíná na 100 bodech. Kritický nález strhává 15 bodů, vysoký 8, střední 4 a nízký 2. Nález v testovacím nebo ukázkovém souboru strhává polovinu. Skóre pod 50 znamená, že kód by v tomhle stavu ven jít neměl. Nálezy jsou seřazené od nejzávažnějších.</p>
+    <div class="limits">
+      <strong>Jak kontrola pracuje, aby byla přesná</strong>
+      <ul>
+        <li>Komentáře a dokumentační bloky se před kontrolou vynechávají — zakomentovaný kód nálezy nespouští. Výjimkou jsou dvě pravidla, která komentáře cíleně hledají (zakomentovaná autentizace, nedodělané bezpečnostní poznámky).</li>
+        <li>U tajemství se přeskakují zjevné zástupné hodnoty (example, changeme, your-api-key…) a u obecných přiřazení se hodnotí i entropie hodnoty — krátký běžný text se za klíč nepovažuje.</li>
+        <li>Definice samotných kontrolních pravidel, vestavěná ukázková data a známé příkladové klíče z dokumentací (třeba veřejný ukázkový klíč Stripe) se jako nálezy nehlásí. Skener proto při kontrole vlastního zdrojového kódu nehlásí své vlastní vzory ani demo řetězce; skutečný náhodný klíč v poli řetězců se hlásí dál.</li>
+        <li>Zápis přes innerHTML se nehlásí, když je z kódu poznat, že se do něj skládají jen statické texty, čísla, interní konstanty a hodnoty prošlé escapováním — tak stránka bezpečně vykresluje i úryvky skenovaného kódu. Jakékoli neprokázané použití se hlásí dál.</li>
+        <li>Opakované výskyty stejného pravidla v jednom souboru se slučují do jednoho nálezu se seznamem řádků, takže velký projekt nezahltí desítky stejných hlášení.</li>
+        <li>Soubory v testovacích a ukázkových složkách jsou označené a mají poloviční dopad na skóre. Soubory .env.example a podobné šablony se na tajemství nekontrolují.</li>
+        <li>Kromě jednotlivých řádků běží i kontroly přes celý soubor a napříč projektem — třeba chybějící bezpečnostní hlavičky u Expressu, package.json bez lockfile nebo .gitignore, který nepokrývá .env.</li>
+      </ul>
+      <strong style="display:block;margin-top:14px">Na co si dát pozor</strong>
+      <ul>
+        <li>Jde o statickou kontrolu podle vzorů v kódu — najde typické chyby vibe-codovaného kódu (uniklé klíče, SQL injection, XSS, nebezpečné funkce), ale nenahradí penetrační test ani ruční review.</li>
+        <li>Část nálezů může být i tak falešně pozitivní, hlavně u heuristických pravidel označených „k ověření“. Vždy si nález ověřte v kontextu.</li>
+        <li>Pokud kontrola najde skutečný uniklý klíč nebo heslo, nestačí ho z kódu smazat — je nutné ho zneplatnit a vydat nový, protože v historii Gitu zůstává.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    Kontrola probíhá statickou analýzou vzorů v kódu (SAST). Výsledek je orientační pomůcka, ne záruka bezpečnosti.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   Statický bezpečnostní skener — běží celý v prohlížeči.
+   ================================================================ */
+
+var SEV = {
+  crit:{label:"Kritická", weight:15, order:0},
+  high:{label:"Vysoká",   weight:8,  order:1},
+  med:{label:"Střední",   weight:4,  order:2},
+  low:{label:"Nízká",     weight:2,  order:3},
+  info:{label:"Info",     weight:0,  order:4}
+};
+
+var LANG_BY_EXT = {
+  js:"JavaScript", mjs:"JavaScript", cjs:"JavaScript", jsx:"JavaScript",
+  ts:"TypeScript", tsx:"TypeScript",
+  py:"Python", php:"PHP", java:"Java", go:"Go", rb:"Ruby",
+  cs:"C#", c:"C / C++", h:"C / C++", cpp:"C / C++", cc:"C / C++", hpp:"C / C++",
+  rs:"Rust", swift:"Swift", kt:"Kotlin", kts:"Kotlin", scala:"Scala",
+  html:"HTML", htm:"HTML", vue:"Vue", svelte:"Svelte",
+  sh:"Shell", bash:"Shell", zsh:"Shell", ps1:"PowerShell",
+  sql:"SQL", yml:"YAML", yaml:"YAML", toml:"TOML", json:"JSON",
+  env:"Konfigurace", ini:"Konfigurace", conf:"Konfigurace", cfg:"Konfigurace",
+  txt:"Text", md:"Text", xml:"XML", gradle:"Gradle", pl:"Perl", lua:"Lua", r:"R", dart:"Dart", ex:"Elixir", exs:"Elixir", erl:"Erlang"
+};
+var SCANNABLE = {};
+Object.keys(LANG_BY_EXT).forEach(function(k){ SCANNABLE[k]=true; });
+["dockerfile","makefile","gemfile","rakefile","procfile"].forEach(function(k){ SCANNABLE[k]=true; });
+
+function extOf(name){
+  var base = name.split("/").pop().toLowerCase();
+  if (base === ".env" || base.indexOf(".env.") === 0) return "env";
+  if (SCANNABLE[base]) return base;
+  var i = base.lastIndexOf(".");
+  return i >= 0 ? base.slice(i+1) : "";
+}
+function langOf(name){ return LANG_BY_EXT[extOf(name)] || "Ostatní"; }
+
+/* ---------------- Pravidla ----------------
+   pattern: RegExp testovaný na řádku (nebo na celém obsahu, když whole:true)
+   langs:   volitelně omezení na jazyky (názvy z LANG_BY_EXT)
+   exts:    volitelně omezení na přípony
+*/
+var RULES = [
+ /* ---------- Tajemství a klíče ---------- */
+ {id:"aws-key", sev:"crit", cat:"Tajemství a klíče", title:"Přístupový klíč AWS v kódu",
+  pattern:/\bAKIA[0-9A-Z]{16}\b/,
+  why:"Klíč AKIA… je plnohodnotný přístup k AWS účtu. Kdokoli ho najde (třeba v historii Gitu), může účet zneužít.",
+  fix:"Klíč okamžitě zneplatněte v AWS konzoli a vydejte nový. Tajemství patří do proměnných prostředí nebo správce tajemství, ne do kódu."},
+ {id:"gh-token", sev:"crit", cat:"Tajemství a klíče", title:"GitHub token v kódu",
+  pattern:/\b(ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}\b/,
+  why:"GitHub token umožňuje přístup k repozitářům a akcím podle jeho oprávnění.",
+  fix:"Token v nastavení GitHubu zneplatněte a uložte nový do proměnných prostředí / CI secrets."},
+ {id:"ai-key", sev:"crit", cat:"Tajemství a klíče", title:"API klíč AI služby v kódu",
+  pattern:/\bsk-(ant-|proj-)?[A-Za-z0-9_-]{20,}\b/,
+  why:"Vzor odpovídá klíčům OpenAI / Anthropic. Uniklý klíč znamená čerpání kreditu na váš účet.",
+  fix:"Klíč zneplatněte u poskytovatele a nový načtěte z proměnné prostředí."},
+ {id:"stripe-key", sev:"crit", cat:"Tajemství a klíče", title:"Tajný klíč Stripe v kódu",
+  pattern:/\b(sk|rk)_live_[A-Za-z0-9]{16,}\b/,
+  why:"Živý tajný klíč Stripe dává plný přístup k platebnímu účtu včetně refundací.",
+  fix:"Klíč okamžitě protočte v Stripe Dashboardu a přesuňte ho na server do proměnných prostředí. Nikdy nepatří do frontendového kódu."},
+ {id:"private-key", sev:"crit", cat:"Tajemství a klíče", title:"Privátní klíč v kódu",
+  pattern:/-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/, whole:true,
+  why:"Privátní klíč v repozitáři je kompromitovaný ve chvíli, kdy se repozitář kamkoli nahraje.",
+  fix:"Klíč považujte za prozrazený: vygenerujte nový pár, starý odvolejte a klíče ukládejte mimo repozitář."},
+ {id:"generic-secret", sev:"high", cat:"Tajemství a klíče", title:"Pevně zapsané heslo / tajný klíč",
+  pattern:/(api[_-]?key|api[_-]?secret|client[_-]?secret|auth[_-]?token|access[_-]?token|secret|password|passwd|heslo)\s*[:=]\s*["'][^"'\s]{6,}["']/i,
+  why:"Tajemství zapsané přímo v kódu se šíří s každou kopií projektu a zůstává v historii verzování.",
+  fix:"Přesuňte hodnotu do proměnné prostředí (např. process.env / os.environ) a skutečnou hodnotu mějte jen v .env, který se necommituje."},
+ {id:"conn-string", sev:"high", cat:"Tajemství a klíče", title:"Připojovací řetězec s heslem",
+  pattern:/(mongodb(\+srv)?|postgres(ql)?|mysql|redis|amqp):\/\/[^:\s'"\/]+:[^@\s'"]+@/,
+  why:"Databázové přihlašovací údaje v URL jsou vidět v kódu, logách i chybových hláškách.",
+  fix:"Připojovací řetězec uložte celý do proměnné prostředí a heslo po úniku změňte."},
+ {id:"jwt-hardcoded", sev:"high", cat:"Tajemství a klíče", title:"JWT token / podpisový klíč v kódu",
+  pattern:/eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
+  why:"Vzor vypadá jako skutečný JWT token. Pokud jde o podpisový klíč nebo platný token, útočník může padělat relace.",
+  fix:"Token odvolejte / protočte podpisový klíč a tajemství přesuňte do proměnných prostředí."},
+ {id:"slack-token", sev:"crit", cat:"Tajemství a klíče", title:"Slack token v kódu",
+  pattern:/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
+  why:"Slack token dává přístup ke zprávám a souborům ve workspace podle oprávnění aplikace.",
+  fix:"Token zneplatněte ve Slack app nastavení a nový uložte do proměnných prostředí."},
+ {id:"env-secret", sev:"high", cat:"Tajemství a klíče", title:"Hodnota tajemství v .env souboru určeném ke kontrole",
+  pattern:/^\s*[A-Z0-9_]*(SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE)[A-Z0-9_]*\s*=\s*\S{4,}/, exts:["env"],
+  why:"Soubor .env se skutečnými hodnotami se nesmí dostat do repozitáře ani sdílet. Pokud byl někdy commitnutý, hodnoty jsou prozrazené.",
+  fix:"Do repozitáře patří jen .env.example s prázdnými hodnotami. Skutečný .env dejte do .gitignore a prozrazená tajemství protočte."},
+
+ /* ---------- SQL injection ---------- */
+ {id:"sql-concat", sev:"crit", cat:"SQL injection", title:"SQL dotaz skládaný z řetězců (SQL injection)",
+  pattern:/((SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WHERE)\b[^"'\n]*["']\s*\+)|(\+\s*["'][^"'\n]*(WHERE|FROM|VALUES)\b)|(`[^`]*\b(SELECT|INSERT|UPDATE|DELETE|WHERE)\b[^`]*\$\{)/i,
+  why:"Když se do SQL dotazu vkládá vstup od uživatele skládáním řetězců, útočník může dotaz změnit a přečíst nebo smazat celou databázi.",
+  fix:"Používejte parametrizované dotazy (prepared statements) — hodnoty předávejte zvlášť, nikdy je neskládejte do textu dotazu."},
+ {id:"sql-format-py", sev:"crit", cat:"SQL injection", title:"SQL dotaz formátovaný f-stringem / % (SQL injection)",
+  pattern:/(execute|executemany|cursor\.execute)\s*\(\s*(f["']|["'][^"']*%\s*\()/, langs:["Python"],
+  why:"f-string a % formátování v SQL dotazu vkládá hodnoty bez escapování — klasická SQL injection.",
+  fix:"Použijte parametry ovladače: cursor.execute(\"… WHERE id = %s\", (id,))."},
+ {id:"sql-interp", sev:"high", cat:"SQL injection", title:"Interpolace proměnné do SQL dotazu",
+  pattern:/(query|execute|raw)\s*\(\s*`[^`]*\$\{/, langs:["JavaScript","TypeScript"],
+  why:"Template literal s ${…} uvnitř SQL dotazu znamená, že hodnota míří do dotazu neošetřená.",
+  fix:"Nahraďte interpolaci placeholdery (? nebo $1) a hodnoty předejte jako parametry dotazu."},
+ {id:"sql-php", sev:"crit", cat:"SQL injection", title:"Proměnná přímo v SQL dotazu (PHP)",
+  pattern:/(mysqli_query|mysql_query|->query)\s*\([^)]*\$_(GET|POST|REQUEST|COOKIE)/, langs:["PHP"],
+  why:"Vstup z $_GET/$_POST míří rovnou do databázového dotazu — plná SQL injection.",
+  fix:"Používejte PDO s prepared statements a vázanými parametry."},
+
+ /* ---------- XSS ---------- */
+ {id:"innerhtml", sev:"high", cat:"XSS (cross-site scripting)", title:"innerHTML s neošetřenými daty",
+  pattern:/\.innerHTML\s*=/,
+  why:"Zápis do innerHTML z dat, která může ovlivnit uživatel, umožní vložit do stránky cizí skript (XSS) a ukrást relace ostatních uživatelů.",
+  fix:"Pro text používejte textContent. Pokud HTML opravdu potřebujete, data nejdřív sanitizujte (např. DOMPurify)."},
+ {id:"doc-write", sev:"med", cat:"XSS (cross-site scripting)", title:"document.write()",
+  pattern:/document\.write(ln)?\s*\(/,
+  why:"document.write s daty od uživatele je přímá cesta k XSS a navíc blokuje vykreslování stránky.",
+  fix:"Nahraďte manipulací DOM přes textContent / createElement."},
+ {id:"react-danger", sev:"high", cat:"XSS (cross-site scripting)", title:"dangerouslySetInnerHTML",
+  pattern:/dangerouslySetInnerHTML/,
+  why:"Tahle vlastnost obchází automatické escapování Reactu. Se vstupem od uživatele jde o XSS.",
+  fix:"Vkládejte raději text jako děti komponenty. Když se HTML nevyhnete, obsah sanitizujte přes DOMPurify."},
+ {id:"vue-html", sev:"high", cat:"XSS (cross-site scripting)", title:"v-html s daty (Vue)",
+  pattern:/v-html\s*=/,
+  why:"v-html vkládá obsah jako syrové HTML. Pokud pochází od uživatele, jde o XSS.",
+  fix:"Používejte textovou interpolaci {{ }}. Syrové HTML jen po sanitizaci."},
+ {id:"php-echo-input", sev:"crit", cat:"XSS (cross-site scripting)", title:"Výpis vstupu bez escapování (PHP)",
+  pattern:/(echo|print)\s+[^;\n]*\$_(GET|POST|REQUEST|COOKIE)/, langs:["PHP"],
+  why:"Přímý výpis $_GET/$_POST do stránky umožní útočníkovi spustit v prohlížeči oběti vlastní skript.",
+  fix:"Vypisujte přes htmlspecialchars($hodnota, ENT_QUOTES, 'UTF-8')."},
+ {id:"jquery-html", sev:"med", cat:"XSS (cross-site scripting)", title:"jQuery .html() s daty",
+  pattern:/\$\([^)]*\)\.html\s*\([^)]*[a-zA-Z_$]/,
+  why:".html() vkládá obsah jako HTML. S daty od uživatele jde o XSS.",
+  fix:"Pro text použijte .text(), pro HTML sanitizujte vstup."},
+ {id:"bypass-security", sev:"med", cat:"XSS (cross-site scripting)", title:"Vypnutá sanitizace (Angular bypassSecurityTrust)",
+  pattern:/bypassSecurityTrust(Html|Url|ResourceUrl|Script|Style)/,
+  why:"bypassSecurityTrust* říká Angularu, aby hodnotě bezvýhradně věřil. Se vstupem od uživatele jde o XSS.",
+  fix:"Nechte sanitizaci na frameworku, nebo hodnotu předem sanitizujte a ověřte."},
+
+ /* ---------- Spouštění kódu a příkazů ---------- */
+ {id:"eval", sev:"crit", cat:"Spouštění kódu a příkazů", title:"eval() / new Function()",
+  pattern:/\beval\s*\(|new\s+Function\s*\(/,
+  why:"eval spouští libovolný text jako kód. Stačí, aby se do něj dostal kousek vstupu od uživatele, a útočník ovládne aplikaci.",
+  fix:"eval téměř vždy jde nahradit: JSON.parse pro data, mapou funkcí pro logiku, výrazovým parserem pro kalkulačky."},
+ {id:"exec-interp", sev:"crit", cat:"Spouštění kódu a příkazů", title:"Shell příkaz skládaný s proměnnou (command injection)",
+  pattern:/(exec|execSync|spawn|os\.system|popen|subprocess\.(call|run|Popen)|Runtime\.getRuntime\(\)\.exec|ProcessBuilder)\b[^\n]*(\+|\$\{|%|f["'])/,
+  why:"Příkaz pro shell složený ze vstupu umožní útočníkovi spustit na serveru libovolný příkaz.",
+  fix:"Používejte varianty bez shellu a argumenty předávejte jako pole (např. execFile(cmd, [args]) / subprocess bez shell=True). Vstup validujte proti seznamu povolených hodnot."},
+ {id:"shell-true", sev:"high", cat:"Spouštění kódu a příkazů", title:"subprocess se shell=True",
+  pattern:/shell\s*=\s*True/, langs:["Python"],
+  why:"shell=True posílá příkaz přes shell, takže speciální znaky ve vstupu (?, ;, |, $()) se vyhodnotí jako další příkazy.",
+  fix:"Odstraňte shell=True a příkaz předejte jako seznam argumentů."},
+ {id:"child-exec", sev:"high", cat:"Spouštění kódu a příkazů", title:"child_process.exec se skládaným příkazem",
+  pattern:/child_process[^\n]*\.exec\s*\(|require\(['"]child_process['"]\)\.exec\s*\(/,
+  why:"exec spouští příkaz přes shell. Pokud se do řetězce dostane vstup od uživatele, jde o command injection.",
+  fix:"Používejte execFile / spawn s polem argumentů bez shellu."},
+ {id:"php-exec-input", sev:"crit", cat:"Spouštění kódu a příkazů", title:"Shell funkce se vstupem (PHP)",
+  pattern:/\b(shell_exec|passthru|popen|proc_open)\s*\([^)]*\$_(GET|POST|REQUEST)/, langs:["PHP"],
+  why:"Vstup od uživatele míří rovnou do shellu serveru.",
+  fix:"Vyhněte se shellu; když to nejde, použijte escapeshellarg() a seznam povolených hodnot."},
+
+ /* ---------- Sítě a TLS ---------- */
+ {id:"http-url", sev:"med", cat:"Sítě a TLS", title:"Nešifrované HTTP spojení",
+  pattern:/["']http:\/\/(?!localhost|127\.0\.0\.1|www\.w3\.org|schemas\.|xmlns)[a-z0-9.-]+/i,
+  why:"Přes HTTP jdou data i přihlašovací údaje nešifrovaně a kdokoli na cestě je může číst nebo měnit.",
+  fix:"Používejte všude HTTPS, včetně volání vlastních API."},
+ {id:"tls-off", sev:"crit", cat:"Sítě a TLS", title:"Vypnuté ověřování TLS certifikátu",
+  pattern:/rejectUnauthorized\s*:\s*false|verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|CURLOPT_SSL_VERIFYPEER\s*,\s*(false|0)|ssl\._create_unverified_context|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0/,
+  why:"Vypnuté ověření certifikátu znamená, že se aplikace spojí s kýmkoli — útok man-in-the-middle pak přečte i hesla a tokeny.",
+  fix:"Ověřování zapněte a řešte příčinu (platný certifikát, správný CA bundle). Vypnutí je přijatelné maximálně v lokálním vývoji."},
+ {id:"cors-wildcard", sev:"high", cat:"Sítě a TLS", title:"CORS povolený pro všechny originy",
+  pattern:/Access-Control-Allow-Origin["']?\s*[:=,]\s*["']\*|cors\s*\(\s*\{\s*origin\s*:\s*["']\*|allow_origins\s*=\s*\[\s*["']\*["']\s*\]/,
+  why:"Access-Control-Allow-Origin: * dovolí libovolnému webu volat vaše API z prohlížeče uživatele. V kombinaci s credentials je to přímé riziko krádeže dat.",
+  fix:"Povolte jen konkrétní důvěryhodné domény a nikdy nekombinujte * s posíláním cookies / credentials."},
+ {id:"bind-all", sev:"low", cat:"Sítě a TLS", title:"Naslouchání na všech rozhraních (0.0.0.0)",
+  pattern:/0\.0\.0\.0/,
+  why:"Služba vázaná na 0.0.0.0 je dostupná z celé sítě. U vývojových serverů a databází to často není záměr.",
+  fix:"Pokud má služba běžet jen lokálně, vazte ji na 127.0.0.1. V produkci přístupy řešte firewallem."},
+
+ /* ---------- Kryptografie ---------- */
+ {id:"weak-hash", sev:"high", cat:"Kryptografie a hesla", title:"Slabý hash pro hesla (MD5 / SHA-1)",
+  pattern:/(md5|sha1)\s*\(|createHash\(\s*['"](md5|sha1)['"]\s*\)|hashlib\.(md5|sha1)\b|MessageDigest\.getInstance\(\s*"(MD5|SHA-1)"/i,
+  why:"MD5 a SHA-1 jsou rychlé a dávno prolomené — hesla hasheovaná těmito funkcemi jdou hromadně lámat.",
+  fix:"Na hesla patří bcrypt, scrypt nebo Argon2. Na obecné otisky SHA-256 a výš."},
+ {id:"math-random", sev:"med", cat:"Kryptografie a hesla", title:"Math.random() / random pro bezpečnostní účely",
+  pattern:/(Math\.random\s*\(|random\.random\s*\(|rand\s*\()\s*[^\n]*(token|heslo|password|secret|kod|code|otp|session)|(?:token|otp|session|reset)[^\n]*=\s*[^\n]*(Math\.random|random\.random)/i,
+  why:"Běžné generátory náhodných čísel jsou předvídatelné. Tokeny, resetovací kódy a OTP z nich jdou uhodnout.",
+  fix:"Používejte kryptografické generátory: crypto.randomBytes / randomUUID (JS), secrets (Python), random_bytes (PHP)."},
+ {id:"ecb-des", sev:"high", cat:"Kryptografie a hesla", title:"Slabý šifrovací režim (ECB / DES / RC4)",
+  pattern:/(AES\/ECB|DESede|["']DES["']|createCipheriv?\(\s*['"][a-z0-9-]*ecb|["']rc4["'])/i,
+  why:"ECB prozrazuje strukturu dat, DES a RC4 jsou prolomené. Takto „zašifrovaná“ data nejsou v bezpečí.",
+  fix:"Používejte AES-256-GCM nebo ChaCha20-Poly1305 s náhodným nonce pro každou zprávu."},
+ {id:"createcipher", sev:"med", cat:"Kryptografie a hesla", title:"Zastaralé crypto.createCipher (Node.js)",
+  pattern:/createCipher\s*\(/,
+  why:"createCipher je odebrané/zastaralé, odvozuje klíč slabým způsobem bez soli a používá ECB-podobné chování.",
+  fix:"Používejte createCipheriv s náhodně generovaným IV a klíčem z bezpečného KDF (scrypt)."},
+
+ /* ---------- Autentizace a relace ---------- */
+ {id:"jwt-none", sev:"crit", cat:"Autentizace a relace", title:"JWT bez podpisu / algoritmus none",
+  pattern:/algorithm\s*:\s*['"]none['"]|alg\s*:\s*['"]none['"]|algorithms\s*:\s*\[\s*['"]none['"]/,
+  why:"JWT s algoritmem none server přijme bez ověření podpisu — přihlásit se pak jde za kohokoli.",
+  fix:"Povolte jen konkrétní silný algoritmus (RS256/HS256) a podpis vždy ověřujte."},
+ {id:"jwt-no-verify", sev:"high", cat:"Autentizace a relace", title:"JWT dekódovaný bez ověření podpisu",
+  pattern:/jwt\.decode\s*\(|jwtDecode\s*\([^)]*\)\s*[^;\n]*(admin|role|user|auth)/i,
+  why:"jwt.decode podpis neověřuje — jen přečte obsah. Rozhodovat podle něj o právech znamená věřit datům, která si útočník může libovolně napsat.",
+  fix:"Na serveru vždy používejte jwt.verify s tajemstvím/veřejným klíčem."},
+ {id:"token-localstorage", sev:"med", cat:"Autentizace a relace", title:"Přihlašovací token v localStorage",
+  pattern:/localStorage\.setItem\s*\(\s*['"][^'"]*(token|auth|jwt|session)/i,
+  why:"Token v localStorage přečte každý skript na stránce — stačí jedna XSS chyba a útočník má cizí relace.",
+  fix:"Relace držte v cookie s příznaky HttpOnly, Secure a SameSite. Krátkodobý token držte jen v paměti."},
+ {id:"cookie-flags", sev:"med", cat:"Autentizace a relace", title:"Cookie bez HttpOnly / Secure",
+  pattern:/(res\.cookie|setCookie|set_cookie|document\.cookie\s*=)[^\n]*(token|session|auth)/i,
+  why:"Session cookie bez HttpOnly jde ukrást přes XSS, bez Secure putuje i přes nešifrované spojení.",
+  fix:"Nastavujte httpOnly: true, secure: true a sameSite: 'lax' (nebo 'strict')."},
+ {id:"password-compare", sev:"med", cat:"Autentizace a relace", title:"Porovnání hesla/tokenu běžným == ",
+  pattern:/(password|heslo|token|secret|apiKey|api_key)\s*(===|==)\s*|===\s*[^\n]*(password|token|secret)/i,
+  why:"Běžné porovnání řetězců končí na první neshodě — měřením času jde hodnotu postupně uhodnout (timing attack).",
+  fix:"Porovnávejte přes crypto.timingSafeEqual (po převodu na stejnou délku / hash)."},
+
+ /* ---------- Soubory, cesty, deserializace ---------- */
+ {id:"pickle", sev:"crit", cat:"Soubory a deserializace", title:"pickle.loads na nedůvěryhodných datech",
+  pattern:/pickle\.loads?\s*\(|marshal\.loads?\s*\(|shelve\.open/, langs:["Python"],
+  why:"pickle při načítání spouští kód. Načtení dat od útočníka = vzdálené spuštění kódu.",
+  fix:"Na výměnu dat používejte JSON. pickle jen na vlastní, důvěryhodná data."},
+ {id:"yaml-load", sev:"high", cat:"Soubory a deserializace", title:"Nebezpečné yaml.load bez SafeLoaderu",
+  pattern:/yaml\.load\s*\((?![^)]*SafeLoader)/, langs:["Python"],
+  why:"yaml.load bez SafeLoaderu umí vytvářet libovolné Python objekty včetně spuštění kódu.",
+  fix:"Používejte yaml.safe_load()."},
+ {id:"unserialize-php", sev:"crit", cat:"Soubory a deserializace", title:"unserialize() na datech od uživatele (PHP)",
+  pattern:/unserialize\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)/, langs:["PHP"],
+  why:"PHP unserialize na vstupu od uživatele je známá cesta ke spuštění kódu přes objektové řetězce.",
+  fix:"Na data od uživatelů používejte JSON (json_decode). unserialize jen na vlastní podepsaná data."},
+ {id:"path-traversal", sev:"high", cat:"Soubory a deserializace", title:"Cesta k souboru skládaná ze vstupu (path traversal)",
+  pattern:/(sendFile|readFile|readFileSync|createReadStream|fopen|file_get_contents|include|require|open)\s*\([^\n]*(\+|\$\{|\+ *\$|\$_GET|\$_POST|req\.(query|params|body))/,
+  why:"Když název souboru určuje uživatel, může přes ../ přistoupit k souborům mimo povolenou složku (zdrojáky, .env, klíče).",
+  fix:"Pracujte se seznamem povolených souborů, nebo kanonickou cestu ověřte, že zůstává uvnitř povolené složky."},
+ {id:"php-include-input", sev:"crit", cat:"Soubory a deserializace", title:"include/require se vstupem od uživatele (PHP)",
+  pattern:/\b(include|include_once|require|require_once)\s*\(?\s*\$_(GET|POST|REQUEST|COOKIE)/, langs:["PHP"],
+  why:"LFI/RFI: útočník si nechá načíst vlastní nebo systémový soubor a spustí ho jako kód.",
+  fix:"Soubory vybírejte z pevného seznamu (match/switch) podle povolených hodnot, nikdy přímo ze vstupu."},
+ {id:"upload-exec", sev:"high", cat:"Soubory a deserializace", title:"Nahrávání souborů bez kontroly typu",
+  pattern:/(move_uploaded_file|multer|upload)\b[^\n]*(\$_FILES|originalname|originalFilename)/,
+  why:"Bez kontroly přípony a typu může útočník nahrát skript a nechat si ho serverem spustit.",
+  fix:"Kontrolujte typ podle obsahu, přejmenujte na náhodný název, ukládejte mimo webroot a nikdy nenahrávejte spustitelné přípony."},
+ {id:"ssrf", sev:"high", cat:"Sítě a TLS", title:"Server stahuje URL ze vstupu (možné SSRF)",
+  pattern:/(fetch|axios\.(get|post)|requests\.(get|post)|http\.get|urllib\.request\.urlopen|file_get_contents)\s*\([^\n]*(req\.(query|params|body)|request\.(args|form|GET)|\$_(GET|POST|REQUEST)|input)/,
+  why:"Když server stahuje adresu, kterou určil uživatel, může útočník mířit na interní služby (metadata endpointy cloudu, admin rozhraní).",
+  fix:"URL validujte proti seznamu povolených domén, blokujte privátní IP rozsahy a vypněte přesměrování na interní adresy."},
+
+ /* ---------- Konfigurace a debug ---------- */
+ {id:"debug-on", sev:"med", cat:"Konfigurace a debug", title:"Zapnutý debug režim",
+  pattern:/DEBUG\s*[:=]\s*(True|true|1)\b|debug\s*:\s*true|app\.run\([^\n]*debug\s*=\s*True|--inspect(=|\s)/,
+  why:"Debug režimy (Django/Flask/Werkzeug, Node inspector) zobrazují interní chyby, proměnné a někdy i interaktivní konzoli — v produkci je to otevřená brána.",
+  fix:"Debug zapínejte jen lokálně přes proměnnou prostředí a v produkci ho tvrdě vypněte."},
+ {id:"csrf-off", sev:"high", cat:"Konfigurace a debug", title:"Vypnutá CSRF ochrana",
+  pattern:/csrf\s*[:=]\s*(false|False|off)|csrf_exempt|@csrf_exempt|WTF_CSRF_ENABLED\s*=\s*False|csrfProtection\s*:\s*false/i,
+  why:"Bez CSRF ochrany může cizí web poslat za přihlášeného uživatele požadavky, které mění data.",
+  fix:"CSRF ochranu zapněte a výjimky dělejte jen pro stateless API s Bearer tokeny."},
+ {id:"exposed-env-file", sev:"crit", cat:"Konfigurace a debug", title:"Soubor .env mezi kontrolovanými soubory",
+  pattern:/./, fileName:/(^|\/)\.env($|\.)/,
+  why:"Pokud .env leží v repozitáři nebo ve webrootu, jsou všechna tajemství projektu veřejná.",
+  fix:".env dejte do .gitignore, smažte ho z historie Gitu a všechna tajemství v něm protočte."},
+ {id:"sensitive-file", sev:"crit", cat:"Konfigurace a debug", title:"Citlivý soubor v projektu",
+  pattern:/./, fileName:/(id_rsa|id_ed25519|\.pem$|\.key$|credentials\.json|service-account.*\.json$|\.htpasswd$)/i,
+  why:"Privátní klíče a servisní účty v projektu znamenají plný přístup pro každého, kdo se k projektu dostane.",
+  fix:"Soubor odeberte z repozitáře i historie, klíč zneplatněte a vydejte nový, uložený mimo projekt."},
+ {id:"wildcard-dep", sev:"low", cat:"Závislosti", title:"Závislost bez pevné verze (* / latest)",
+  pattern:/"[a-z0-9@/_.-]+"\s*:\s*"(\*|latest|x)"/i, exts:["json"],
+  why:"Verze * nebo latest nainstaluje příště cokoli — včetně kompromitovaného balíčku.",
+  fix:"Přiřaďte konkrétní verze a commitujte lockfile (package-lock.json / yarn.lock)."},
+ {id:"git-dep", sev:"med", cat:"Závislosti", title:"Závislost přímo z Gitu / URL",
+  pattern:/"[a-z0-9@/_.-]+"\s*:\s*"(git\+|https?:\/\/[^"]+\.tgz|github:)/i, exts:["json"],
+  why:"Balíček stahovaný mimo registr se může kdykoli změnit bez kontroly verze.",
+  fix:"Používejte balíčky z registru s pevnou verzí a lockfilem."},
+ {id:"todo-security", sev:"info", cat:"Ostatní", title:"Nedodělaná bezpečnostní poznámka",
+  pattern:/(TODO|FIXME|XXX|HACK)[^\n]*(auth|login|heslo|password|security|bezpeč|permission|ověř)/i,
+  why:"Poznámka naznačuje místo, kde autor zabezpečení odložil — vyplatí se ho před nasazením zkontrolovat.",
+  fix:"Projděte místo a ověřte, že je zabezpečení dotažené."},
+ {id:"commented-auth", sev:"med", cat:"Ostatní", title:"Zakomentovaná kontrola oprávnění",
+  pattern:/^\s*(\/\/|#|\/\*|<!--)[^\n]*(isAdmin|isAuthenticated|checkAuth|requireAuth|authorize|verifyToken|middleware.*auth)/i,
+  why:"Zakomentovaná autentizace/autorizace často znamená dočasně vypnutou ochranu, která zůstala i v produkci.",
+  fix:"Ověřte, že je kontrola oprávnění aktivní na všech chráněných cestách."},
+ {id:"empty-catch", sev:"low", cat:"Ostatní", title:"Prázdný catch — chyby se tiše polykají",
+  pattern:/catch\s*\([^)]*\)\s*\{\s*\}|except\s*:\s*(pass|\n\s*pass)/,
+  why:"Tiše polknutá chyba schová i bezpečnostní události (selhané přihlášení, chyby ověření) a komplikuje vyšetřování incidentů.",
+  fix:"Chyby alespoň zalogujte a u bezpečnostních operací selhání ošetřete jako zamítnutí."},
+ {id:"console-secret", sev:"low", cat:"Ostatní", title:"Logování citlivých údajů",
+  pattern:/(console\.log|print|echo|log\.(info|debug|error))\s*\([^\n]*(password|heslo|token|secret|api[_-]?key)/i,
+  why:"Hesla a tokeny v logách přežijí v logovacích systémech, kde k nim má přístup mnohem víc lidí a nástrojů.",
+  fix:"Citlivé hodnoty nikdy nelogujte; v logách je maskujte."}
+];
+
+/* ---------------- Rozšířená sada pravidel ----------------
+   Každé pravidlo nese zařazení do katalogu CWE a OWASP Top 10 (2021).
+   conf:"overit" = heuristický nález, který je potřeba ověřit v kontextu.
+*/
+var CAT_TAG = {
+  "Tajemství a klíče":"CWE-798 · OWASP A02:2021",
+  "SQL injection":"CWE-89 · OWASP A03:2021",
+  "Injekce mimo SQL":"CWE-943 · OWASP A03:2021",
+  "XSS (cross-site scripting)":"CWE-79 · OWASP A03:2021",
+  "Spouštění kódu a příkazů":"CWE-78 · OWASP A03:2021",
+  "Sítě a TLS":"CWE-319 · OWASP A02:2021",
+  "Kryptografie a hesla":"CWE-327 · OWASP A02:2021",
+  "Autentizace a relace":"CWE-287 · OWASP A07:2021",
+  "Soubory a deserializace":"CWE-502 · OWASP A08:2021",
+  "Konfigurace a debug":"CWE-16 · OWASP A05:2021",
+  "Závislosti":"CWE-1104 · OWASP A06:2021",
+  "Webové rozhraní a prohlížeč":"CWE-693 · OWASP A05:2021",
+  "Ostatní":"CWE-693 · OWASP A04:2021"
+};
+
+var RULES2 = [
+ /* ---------- Tajemství a klíče (další formáty) ---------- */
+ {id:"google-api-key", sev:"crit", cat:"Tajemství a klíče", title:"Google API klíč v kódu",
+  pattern:/\bAIza[0-9A-Za-z_-]{35}\b/,
+  why:"Vzor odpovídá Google API klíčům (Firebase, Maps, YouTube…). Bez omezení na doménu/API ho může kdokoli používat na váš účet.",
+  fix:"Klíč v Google Cloud konzoli omezte na konkrétní API a referer/IP a původní klíč protočte."},
+ {id:"sendgrid-key", sev:"crit", cat:"Tajemství a klíče", title:"SendGrid API klíč v kódu",
+  pattern:/\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/,
+  why:"SendGrid klíč umožní posílat e-maily z vašeho účtu — zneužívá se na spam a phishing s vaší reputací odesílatele.",
+  fix:"Klíč zneplatněte v SendGrid nastavení a nový uložte do proměnných prostředí."},
+ {id:"mailgun-key", sev:"high", cat:"Tajemství a klíče", title:"Mailgun API klíč v kódu",
+  pattern:/\bkey-[0-9a-f]{32}\b/,
+  why:"Vzor odpovídá Mailgun API klíčům. Útočník s ním může posílat poštu vaší doménou.",
+  fix:"Klíč protočte v Mailgun panelu a přesuňte ho do proměnných prostředí."},
+ {id:"npm-token", sev:"crit", cat:"Tajemství a klíče", title:"npm přístupový token v kódu",
+  pattern:/\bnpm_[A-Za-z0-9]{36}\b/,
+  why:"npm token umožní publikovat nebo měnit balíčky pod vaším účtem — cesta k útoku na dodavatelský řetězec.",
+  fix:"Token okamžitě odvolejte na npmjs.com a nový držte jen v CI secrets."},
+ {id:"pypi-token", sev:"high", cat:"Tajemství a klíče", title:"PyPI API token v kódu",
+  pattern:/\bpypi-[A-Za-z0-9_-]{20,}\b/,
+  why:"PyPI token umožní nahrávat nové verze vašich Python balíčků — kdokoli s ním může do balíčku propašovat malware.",
+  fix:"Token odvolejte v nastavení PyPI a nový uložte do CI secrets."},
+ {id:"azure-key", sev:"high", cat:"Tajemství a klíče", title:"Přístupový klíč Azure Storage v kódu",
+  pattern:/AccountKey=[A-Za-z0-9+/]{40,}={0,2}/,
+  why:"AccountKey je hlavní klíč k celému Azure Storage účtu — plný přístup ke všem datům v něm.",
+  fix:"Klíč v Azure portálu protočte a připojovací řetězec přesuňte do proměnných prostředí / Key Vault."},
+ {id:"basic-auth-url", sev:"high", cat:"Tajemství a klíče", title:"Přihlašovací údaje přímo v URL",
+  pattern:/\b(https?|ftp):\/\/[^\s/:@'"]{2,}:[^\s/@'"]{2,}@/,
+  why:"URL ve tvaru protokol://jmeno:heslo@host obsahuje heslo v čitelné podobě. URL se ukládají do historie, logů i záložek.",
+  fix:"Přihlašovací údaje posílejte hlavičkou Authorization, ne v adrese, a heslo z kódu odstraňte."},
+ {id:"token-in-url", sev:"high", cat:"Tajemství a klíče", title:"Token / API klíč předávaný v URL",
+  pattern:/[?&](api[_-]?key|access[_-]?token|auth[_-]?token|token|secret)=[A-Za-z0-9._~%-]{10,}/i,
+  why:"Tokeny v query stringu se zaznamenávají do logů serverů, proxy i historie prohlížeče a unikají přes hlavičku Referer.",
+  fix:"Tokeny posílejte v hlavičce Authorization (Bearer), ne v adrese."},
+ {id:"bearer-literal", sev:"high", cat:"Tajemství a klíče", title:"Bearer token zapsaný natvrdo",
+  pattern:/['"]Bearer\s+[A-Za-z0-9._-]{16,}['"]/,
+  why:"Natvrdo zapsaný Bearer token je plnohodnotný přístupový údaj — funguje, dokud nevyprší nebo se neodvolá.",
+  fix:"Token načtěte z proměnné prostředí nebo z přihlášení uživatele a po úniku ho odvolejte."},
+ {id:"secret-fallback", sev:"high", cat:"Tajemství a klíče", title:"Tajemství jako výchozí (fallback) hodnota v kódu",
+  pattern:/(process\.env\.[A-Za-z0-9_]*(SECRET|PASSWORD|TOKEN|KEY)[A-Za-z0-9_]*\s*\|\|\s*['"][^'"]{3,}['"]|os\.environ\.get\(\s*['"][^'"]*(SECRET|PASSWORD|TOKEN|KEY)[^'"]*['"]\s*,\s*['"][^'"]{3,}['"]|os\.getenv\(\s*['"][^'"]*(SECRET|PASSWORD|TOKEN|KEY)['"]\s*,\s*['"][^'"]{3,}['"])/i,
+  why:"Vzorek „proměnná prostředí, jinak natvrdo“ znamená, že skutečné tajemství stejně leží v kódu — a přesně tahle hodnota se použije, když env chybí.",
+  fix:"Výchozí hodnotu odstraňte. Když tajemství v prostředí chybí, má aplikace raději spadnout s chybou než běžet s veřejně známým klíčem."},
+
+ /* ---------- SQL injection (další jazyky) ---------- */
+ {id:"sql-query-concat", sev:"high", cat:"SQL injection", title:"SQL dotaz skládaný pomocí + v query()",
+  pattern:/\.(query|execute|raw)\s*\(\s*['"][^'"]*['"]\s*\+/, langs:["JavaScript","TypeScript"],
+  why:"Skládání textu dotazu z částí řetězců je SQL injection, i když zrovna tahle část nevypadá jako vstup od uživatele — stačí jedna budoucí změna.",
+  fix:"Používejte placeholdery (? / $1) a hodnoty předávejte jako parametry."},
+ {id:"sql-java", sev:"high", cat:"SQL injection", title:"SQL dotaz skládaný z řetězců (Java)",
+  pattern:/\b(executeQuery|executeUpdate|execute|prepareStatement|createQuery)\s*\([^)]*\+/, langs:["Java"],
+  why:"Ani prepareStatement nepomůže, když se text dotazu nejdřív poskládá z proměnných — injekce projde stejně.",
+  fix:"Dotaz pište s otazníky a hodnoty vázte přes setString/setInt."},
+ {id:"sql-go", sev:"high", cat:"SQL injection", title:"SQL dotaz přes fmt.Sprintf / skládání (Go)",
+  pattern:/fmt\.Sprintf\s*\([^)]*(SELECT|INSERT\s+INTO|UPDATE|DELETE|WHERE)|(\.Query|\.Exec|QueryRow)\s*\([^)]*\+/i, langs:["Go"],
+  why:"fmt.Sprintf do SQL dotazu vkládá hodnoty bez escapování — plnohodnotná SQL injection.",
+  fix:"Používejte placeholdery ($1, ?) a argumenty předejte zvlášť do Query/Exec."},
+ {id:"sql-ruby", sev:"high", cat:"SQL injection", title:"Interpolace do SQL dotazu (Ruby / Rails)",
+  pattern:/\b(where|find_by_sql|order|select|joins)\s*\(?\s*["'][^"']*#\{/, langs:["Ruby"],
+  why:"Ruby interpolace #{…} uvnitř SQL podmínek vkládá hodnotu přímo do dotazu.",
+  fix:"Používejte parametrizované tvary: where(\"name = ?\", hodnota) nebo hash where(name: hodnota)."},
+ {id:"sql-csharp", sev:"high", cat:"SQL injection", title:"SQL dotaz skládaný z řetězců (C#)",
+  pattern:/(new\s+SqlCommand|SqlCommand)\s*\(\s*[^)]*(\+|\$")|CommandText\s*=\s*[^;\n]*\+/, langs:["C#"],
+  why:"Skládání CommandText z proměnných je SQL injection bez ohledu na to, že jde o SqlCommand.",
+  fix:"Do dotazu pište @parametry a hodnoty přidávejte přes Parameters.AddWithValue / Add."},
+ {id:"sql-prepare-interp", sev:"high", cat:"SQL injection", title:"prepare() s interpolovanou proměnnou (PHP)",
+  pattern:/prepare\s*\(\s*["'][^"']*\$[A-Za-z_]/, langs:["PHP"],
+  why:"Proměnná uvnitř řetězce pro prepare() znamená, že se hodnota do dotazu vloží ještě před přípravou — prepared statement pak nic nechrání.",
+  fix:"Do prepare() patří jen pevný text dotazu s placeholdery (? nebo :jmeno), hodnoty se vážou přes bindValue/execute."},
+
+ /* ---------- Injekce mimo SQL ---------- */
+ {id:"nosql-injection", sev:"high", cat:"Injekce mimo SQL", title:"Vstup přímo do NoSQL dotazu (MongoDB)",
+  pattern:/\.(find|findOne|findOneAndUpdate|updateOne|updateMany|deleteOne|deleteMany|countDocuments)\s*\(\s*req\.(body|query|params)|\$where\s*:\s*(`[^`]*\$\{|['"][^'"]*\+)/, langs:["JavaScript","TypeScript"], tag:"CWE-943 · OWASP A03:2021",
+  why:"Když do Mongo dotazu míří celý objekt z req.body/req.query, útočník může poslat operátory jako {$ne: null} a přihlásit se bez hesla.",
+  fix:"Z vstupu vybírejte jen konkrétní pole očekávaných typů a operátory $… od uživatelů nikdy nepřebírejte."},
+ {id:"ldap-injection", sev:"high", cat:"Injekce mimo SQL", title:"Skládaný LDAP filtr (LDAP injection)",
+  pattern:/(ldap_search|new\s+SearchRequest|DirectorySearcher|searchFilter)\s*\([^\n]*(\+|\$\{)/, tag:"CWE-90 · OWASP A03:2021",
+  why:"LDAP filtr skládaný ze vstupu umožní útočníkovi změnit dotaz do adresáře a obejít přihlášení.",
+  fix:"Hodnoty pro LDAP escapujte (ldap_escape / příslušná funkce knihovny) a používejte parametrizované filtry."},
+ {id:"ssti", sev:"high", cat:"Injekce mimo SQL", title:"Šablona sestavovaná za běhu (možné SSTI)", conf:"overit",
+  pattern:/(render_template_string|template\.from_string|jinja2\.Template|ejs\.render|renderString|Handlebars\.compile|Template)\s*\(\s*[^\n]*(request\.|req\.|input|user)/, tag:"CWE-94 · OWASP A03:2021",
+  why:"Když se text šablony sestavuje ze vstupu od uživatele, útočník do ní vloží vlastní výrazy šablonovacího enginu a často dosáhne až na spuštění kódu.",
+  fix:"Šablony mějte pevné v souborech a vstup předávejte jen jako data (proměnné), nikdy jako součást textu šablony."},
+ {id:"prototype-pollution", sev:"high", cat:"Injekce mimo SQL", title:"Riziko prototype pollution (__proto__ / merge vstupu)",
+  pattern:/(__proto__['"]?\s*\]\s*=|Object\.assign\s*\(\s*\{\s*\}\s*,\s*(req\.|JSON\.parse|input|body)|_\.merge\s*\([^,]+,\s*(req\.|JSON\.parse)|\.merge\s*\(\s*\{\s*\}\s*,\s*req\.)/, langs:["JavaScript","TypeScript"], tag:"CWE-1321 · OWASP A03:2021",
+  why:"Slučování objektu od uživatele bez kontroly klíčů umožní přepsat Object.prototype a změnit chování celé aplikace.",
+  fix:"Klíče __proto__, constructor a prototype ze vstupu odmítejte, používejte Object.create(null) nebo Map a knihovny s ochranou proti pollution."},
+ {id:"open-redirect", sev:"med", cat:"Injekce mimo SQL", title:"Přesměrování na adresu ze vstupu (open redirect)", conf:"overit",
+  pattern:/(res\.redirect|response\.redirect|window\.location|location\.href|location\.replace|header\s*\(\s*['"]Location:)[^\n]*(req\.(query|params|body)|request\.(args|form|GET)|\$_(GET|POST|REQUEST)|searchParams\.get|URLSearchParams)/, tag:"CWE-601 · OWASP A01:2021",
+  why:"Přesměrování na adresu, kterou určil útočník, se zneužívá k phishingu — odkaz vypadá, že vede na váš web, ale skončí jinde.",
+  fix:"Přesměrovávejte jen na relativní cesty nebo adresy ze seznamu povolených domén."},
+ {id:"header-injection", sev:"med", cat:"Injekce mimo SQL", title:"Vstup do HTTP hlavičky (CRLF / header injection)", conf:"overit",
+  pattern:/(setHeader|set_header|addHeader|header)\s*\([^\n]*(\$_(GET|POST|REQUEST|COOKIE)|req\.(query|params|body|headers)|request\.(args|form|headers))/, tag:"CWE-113 · OWASP A03:2021",
+  why:"Hodnota od uživatele v hlavičce může obsahovat CRLF a vložit do odpovědi další hlavičky nebo celé tělo (response splitting).",
+  fix:"Hodnoty do hlaviček validujte a znaky \\r a \\n z nich odstraňujte; moderní frameworky to dělají samy jen u některých API."},
+ {id:"xpath-injection", sev:"med", cat:"Injekce mimo SQL", title:"Skládaný XPath dotaz (XPath injection)", conf:"overit",
+  pattern:/(evaluate|selectSingleNode|selectNodes|XPathExpression|createExpression)\s*\([^\n]*(\+|\$\{)/, tag:"CWE-643 · OWASP A03:2021",
+  why:"XPath dotaz skládaný ze vstupu umožní útočníkovi procházet celý XML dokument včetně částí, které neměl vidět.",
+  fix:"Používejte parametrizované XPath dotazy s proměnnými resolveru, nebo vstup striktně validujte."},
+
+ /* ---------- XSS (další vzory) ---------- */
+ {id:"outerhtml", sev:"high", cat:"XSS (cross-site scripting)", title:"outerHTML / insertAdjacentHTML s daty",
+  pattern:/\.(outerHTML|insertAdjacentHTML)\s*[=(]/,
+  why:"Stejné riziko jako innerHTML: obsah vložený jako HTML spustí cizí skript v prohlížeči uživatele.",
+  fix:"Pro text používejte textContent, pro HTML obsah sanitizujte (DOMPurify)."},
+ {id:"svelte-html", sev:"high", cat:"XSS (cross-site scripting)", title:"Svelte {@html} se syrovým HTML",
+  pattern:/\{@html\s+/,
+  why:"{@html} vkládá obsah bez escapování. Pokud pochází od uživatele nebo z CMS, jde o XSS.",
+  fix:"Vypisujte hodnoty běžnou interpolací; {@html} jen na předem sanitizovaný obsah."},
+ {id:"php-short-echo", sev:"high", cat:"XSS (cross-site scripting)", title:"Krátké echo <?= se vstupem (PHP)",
+  pattern:/<\?=\s*\$_(GET|POST|REQUEST|COOKIE)/, langs:["PHP"],
+  why:"<?= $_GET[…] ?> vypíše vstup do stránky bez escapování — přímé XSS.",
+  fix:"Vypisujte přes htmlspecialchars(…, ENT_QUOTES, 'UTF-8')."},
+ {id:"postmessage-star", sev:"med", cat:"XSS (cross-site scripting)", title:"postMessage s cílem „*“",
+  pattern:/postMessage\s*\([^)]*,\s*['"]\*['"]\s*\)/,
+  why:"postMessage s targetOrigin * pošle data libovolnému oknu, které poslouchá — včetně cizího iframu s citlivými údaji.",
+  fix:"Jako targetOrigin uvádějte konkrétní důvěryhodnou doménu a na příjmu vždy ověřujte event.origin."},
+ {id:"javascript-uri", sev:"med", cat:"XSS (cross-site scripting)", title:"Odkaz s javascript: schématem",
+  pattern:/(href|src|action)\s*=\s*["']\s*javascript:/i, exts:["html","htm","vue","svelte","php","jsx","tsx"],
+  why:"javascript: v odkazu spustí kód při kliknutí. Pokud se do adresy dostane vstup od uživatele, jde o XSS.",
+  fix:"Odkazy omezte na http(s) a relativní cesty; schéma z uživatelských dat vždy validujte."},
+
+ /* ---------- Spouštění kódu (další jazyky) ---------- */
+ {id:"php-eval", sev:"crit", cat:"Spouštění kódu a příkazů", title:"eval() / create_function() (PHP)",
+  pattern:/\b(eval|create_function)\s*\(/, langs:["PHP"],
+  why:"eval v PHP spouští řetězec jako PHP kód. Se vstupem od uživatele je to okamžité ovládnutí serveru.",
+  fix:"eval odstraňte — logiku vyjádřete běžným kódem nebo mapou povolených akcí."},
+ {id:"php-exec-var", sev:"high", cat:"Spouštění kódu a příkazů", title:"Shell funkce s proměnnou (PHP)",
+  pattern:/\b(shell_exec|system|passthru|exec|popen|proc_open)\s*\(\s*\$[A-Za-z_]/, langs:["PHP"],
+  why:"Shell funkce volaná s proměnnou je podezřelá vždy — stačí, aby proměnnou ovlivnil vstup, a jde o command injection.",
+  fix:"Argumenty escapujte přes escapeshellarg() a hodnoty validujte proti seznamu povolených."},
+ {id:"js-vm", sev:"crit", cat:"Spouštění kódu a příkazů", title:"Spouštění kódu přes modul vm (Node.js)",
+  pattern:/vm\.(runInNewContext|runInThisContext|runInContext|compileFunction)\s*\(|new\s+vm\.Script\s*\(/,
+  why:"Modul vm není bezpečnostní sandbox — kód v něm dokáže z kontextu uniknout a ovládnout proces.",
+  fix:"Nedůvěryhodný kód v Node procesu nespouštějte. Pro výrazy použijte bezpečný parser, pro pluginy samostatný proces/kontejner."},
+ {id:"os-popen", sev:"high", cat:"Spouštění kódu a příkazů", title:"os.popen / commands (Python)",
+  pattern:/os\.popen\s*\(|commands\.getoutput\s*\(/, langs:["Python"],
+  why:"os.popen posílá příkaz přes shell stejně jako os.system — se vstupem jde o command injection.",
+  fix:"Používejte subprocess.run s polem argumentů a bez shell=True."},
+ {id:"go-shell", sev:"high", cat:"Spouštění kódu a příkazů", title:"Volání shellu přes exec.Command (Go)",
+  pattern:/exec\.Command\s*\(\s*"(sh|bash|cmd)"\s*,\s*"-c"/, langs:["Go"],
+  why:"sh -c znamená, že celý řetězec vyhodnotí shell — metaznaky ve vstupu spustí další příkazy.",
+  fix:"Volejte přímo cílový program a argumenty předávejte jako samostatné parametry exec.Command."},
+ {id:"ruby-exec", sev:"high", cat:"Spouštění kódu a příkazů", title:"Shell příkaz s interpolací (Ruby)",
+  pattern:/(\b(system|exec|spawn)\s*\(?\s*"[^"]*#\{|`[^`]*#\{)/, langs:["Ruby"],
+  why:"Interpolace do shell příkazu (včetně zpětných apostrofů) je command injection.",
+  fix:"Používejte formu s polem argumentů: system(\"program\", argument) — ta shell vůbec nespouští."},
+ {id:"settimeout-string", sev:"med", cat:"Spouštění kódu a příkazů", title:"setTimeout / setInterval s řetězcem",
+  pattern:/\bset(Timeout|Interval)\s*\(\s*['"`]/, langs:["JavaScript","TypeScript"],
+  why:"Řetězec v setTimeout se vyhodnocuje jako kód — chová se jako eval a porušuje i přísné CSP.",
+  fix:"Předávejte funkci, ne řetězec: setTimeout(() => …, 100)." },
+
+ /* ---------- Sítě a TLS (další) ---------- */
+ {id:"metadata-endpoint", sev:"high", cat:"Sítě a TLS", title:"Přístup na cloud metadata endpoint",
+  pattern:/169\.254\.169\.254|metadata\.google\.internal/, tag:"CWE-918 · OWASP A10:2021",
+  why:"Adresa 169.254.169.254 vrací v cloudu dočasné přístupové klíče instance. Kód, který na ni sahá (nebo ji nechá zavolat vstupem), může prozradit přístup do celého cloud účtu.",
+  fix:"Na metadata endpoint z aplikace nesahejte a u SSRF ochran tuhle adresu vždy blokujte."},
+ {id:"ws-insecure", sev:"low", cat:"Sítě a TLS", title:"Nešifrovaný WebSocket (ws://)",
+  pattern:/['"]ws:\/\/(?!localhost|127\.0\.0\.1)/,
+  why:"Přes ws:// jdou zprávy včetně případných tokenů nešifrovaně, stejně jako u HTTP.",
+  fix:"Používejte wss:// všude mimo lokální vývoj."},
+ {id:"cors-credentials", sev:"crit", cat:"Sítě a TLS", title:"CORS * v kombinaci s credentials", multiline:true,
+  pattern:/origin\s*:\s*['"]\*['"][\s\S]{0,200}?credentials\s*:\s*true|credentials\s*:\s*true[\s\S]{0,200}?origin\s*:\s*['"]\*['"]/, tag:"CWE-942 · OWASP A05:2021",
+  why:"Povolit všechny originy a zároveň posílat cookies/credentials znamená, že libovolný web může číst odpovědi API přihlášeného uživatele.",
+  fix:"Origin vyjmenujte konkrétně a * s credentials nikdy nekombinujte."},
+ {id:"ftp-telnet", sev:"low", cat:"Sítě a TLS", title:"Nešifrovaný protokol FTP / Telnet",
+  pattern:/['"](ftp|telnet):\/\//,
+  why:"FTP i Telnet posílají data i přihlašovací údaje v čitelné podobě.",
+  fix:"Používejte SFTP/FTPS a SSH."},
+
+ /* ---------- Kryptografie (další) ---------- */
+ {id:"hardcoded-iv", sev:"high", cat:"Kryptografie a hesla", title:"Pevně zapsaný IV / nonce u šifrování",
+  pattern:/(createCipheriv\s*\([^)]*,\s*['"][0-9a-fA-F]{8,}['"]\s*\)|new\s+IvParameterSpec\s*\(\s*['"]|\biv\s*[:=]\s*['"][A-Za-z0-9+/=_-]{8,}['"])/i,
+  why:"IV/nonce musí být pro každou zprávu nový a nepředvídatelný. Pevný IV u CBC prozrazuje shody v datech, u GCM může zbořit celou bezpečnost šifry.",
+  fix:"IV generujte náhodně pro každou zprávu (crypto.randomBytes) a přenášejte ho spolu s šifrovým textem."},
+ {id:"static-salt", sev:"med", cat:"Kryptografie a hesla", title:"Pevná (hardcoded) sůl", conf:"overit",
+  pattern:/\bsalt\s*[:=]\s*['"][^'"]{3,}['"]/i,
+  why:"Sůl má být unikátní pro každé heslo. Jedna pevná sůl pro všechny uživatele umožní lámat hesla hromadně přes rainbow tables.",
+  fix:"Sůl generujte náhodně pro každý záznam — bcrypt/scrypt/Argon2 to dělají automaticky."},
+ {id:"fast-hash-password", sev:"high", cat:"Kryptografie a hesla", title:"Rychlý hash (SHA-256/512) na heslo",
+  pattern:/(\b(sha256|sha512)\b[^\n]{0,50}(password|heslo|pwd))|((password|heslo|pwd)[^\n]{0,30}\b(sha256|sha512)\b)|hashlib\.(sha256|sha512)\s*\([^\n]*(password|heslo)/i,
+  why:"SHA-256/512 jsou navržené na rychlost — útočník s uniklou databází vyzkouší miliardy hesel za sekundu.",
+  fix:"Na hesla patří pomalé KDF: bcrypt, scrypt nebo Argon2 s rozumným cost faktorem."},
+ {id:"base64-password", sev:"low", cat:"Kryptografie a hesla", title:"Base64 použitý jako „šifrování“ hesla/tokenu", conf:"overit",
+  pattern:/(btoa\s*\([^\n]*(password|heslo|token)|(password|heslo)[^\n]*toString\(\s*['"]base64['"]\)|Buffer\.from\([^\n]*(password|heslo)[^\n]*\)\.toString\(\s*['"]base64['"]\))/i,
+  why:"Base64 není šifrování ani hash — kdokoli hodnotu jedním příkazem dekóduje zpět.",
+  fix:"Hesla hashujte (bcrypt/Argon2), tokeny přenášejte jen přes HTTPS a ukládejte hashované."},
+ {id:"rsa-small", sev:"med", cat:"Kryptografie a hesla", title:"Krátký RSA klíč (512/1024 bitů)",
+  pattern:/(keySize|keysize|modulusLength|key_size)\s*[:=]\s*(512|1024)\b|generateKeyPair\w*\s*\([^)]*\b(512|1024)\b/,
+  why:"1024bitový RSA klíč je dnes považovaný za slabý a 512bitový jde přímo faktorizovat.",
+  fix:"Používejte RSA alespoň 2048 bitů, nebo rovnou EC klíče (P-256 / Ed25519)."},
+ {id:"ecb-java", sev:"high", cat:"Kryptografie a hesla", title:"Cipher bez režimu = výchozí ECB (Java)",
+  pattern:/Cipher\.getInstance\(\s*"(AES|DES|DESede)"\s*\)|Cipher\.getInstance\(\s*"[^"]*\/ECB\//, langs:["Java"],
+  why:"Cipher.getInstance(\"AES\") bez režimu použije u většiny providerů ECB, které prozrazuje strukturu dat.",
+  fix:"Uvádějte celý režim: Cipher.getInstance(\"AES/GCM/NoPadding\") s náhodným IV."},
+ {id:"dotnet-ecb", sev:"med", cat:"Kryptografie a hesla", title:"CipherMode.ECB (.NET)",
+  pattern:/CipherMode\.ECB/, langs:["C#"],
+  why:"ECB šifruje stejné bloky stejně — vzory v datech zůstanou viditelné.",
+  fix:"Používejte CipherMode.GCM (AesGcm) nebo CBC s náhodným IV a MAC."},
+ {id:"jwt-short-secret", sev:"high", cat:"Kryptografie a hesla", title:"Krátký JWT podpisový klíč přímo v kódu",
+  pattern:/jwt\.(sign|verify)\s*\([^)]*['"][^'"]{1,15}['"]/, langs:["JavaScript","TypeScript"], tag:"CWE-347 · OWASP A02:2021",
+  why:"Krátký podpisový klíč zapsaný v kódu jde uhodnout hrubou silou a pak si útočník podepíše vlastní tokeny.",
+  fix:"Klíč mějte dlouhý (min. 32 náhodných znaků) a jen v proměnných prostředí / správci tajemství."},
+ {id:"py-random-token", sev:"med", cat:"Kryptografie a hesla", title:"Modul random na tokeny/kódy (Python)",
+  pattern:/random\.(choice|choices|randint|randrange|getrandbits)\s*\([^\n]*(token|otp|kod|code|heslo|password|secret)/i, langs:["Python"],
+  why:"Modul random je předvídatelný (Mersenne Twister) — tokeny a kódy z něj jdou po pár vzorcích dopočítat.",
+  fix:"Používejte modul secrets: secrets.token_urlsafe() / secrets.choice()."},
+
+ /* ---------- Autentizace a relace (další) ---------- */
+ {id:"backdoor-creds", sev:"high", cat:"Autentizace a relace", title:"Natvrdo zapsané přihlašovací údaje v podmínce",
+  pattern:/if\s*\([^\n]*\b(password|heslo|passwd)\b\s*={2,3}\s*['"][^'"]+['"]|if\s*\([^\n]*['"]admin['"]\s*={2,3}\s*[^\n]*(user|login|email|name)/i, tag:"CWE-798 · OWASP A07:2021",
+  why:"Porovnání hesla s konkrétní hodnotou přímo v kódu vypadá jako zadní vrátka nebo testovací účet, který zůstal v produkci.",
+  fix:"Přihlašovací údaje ověřujte proti databázi s hashi; žádné zvláštní účty v kódu."},
+ {id:"password-in-url", sev:"med", cat:"Autentizace a relace", title:"Heslo předávané v URL (query string)",
+  pattern:/['"`][^'"`\n]*[?&](password|heslo|pwd)=/,
+  why:"Heslo v adrese se ukládá do logů, historie prohlížeče a hlaviček Referer.",
+  fix:"Přihlašovací údaje posílejte výhradně v těle POST požadavku přes HTTPS."},
+ {id:"cookie-insecure-flags", sev:"high", cat:"Autentizace a relace", title:"Cookie s výslovně vypnutým Secure/HttpOnly",
+  pattern:/\b(secure|httpOnly|httponly)\s*:\s*false\b|set_cookie\([^\n]*secure\s*=\s*False|set_cookie\([^\n]*httponly\s*=\s*False/i,
+  why:"secure: false / httpOnly: false u session cookie je vědomé vypnutí ochrany — cookie pak jde ukrást přes XSS nebo odposlechnout.",
+  fix:"Nastavte secure: true a httpOnly: true; výjimku pro lokální vývoj řešte podmínkou podle prostředí, ne natvrdo."},
+ {id:"session-secret-literal", sev:"high", cat:"Autentizace a relace", title:"Tajemství pro session zapsané v kódu",
+  pattern:/(session|SessionMiddleware|express-session|cookie-session)\s*\([^\n]*secret\s*[:=]\s*['"][^'"]+['"]/, tag:"CWE-798 · OWASP A07:2021",
+  why:"Kdo zná session secret, může si podepsat vlastní session cookie a přihlásit se za kohokoli.",
+  fix:"Secret načtěte z proměnné prostředí a po úniku ho protočte (zneplatní všechny relace)."},
+ {id:"basic-auth-header", sev:"high", cat:"Autentizace a relace", title:"Basic Auth údaje natvrdo v hlavičce",
+  pattern:/['"]Authorization['"]\s*[:=]\s*['"]Basic\s+[A-Za-z0-9+/=]{8,}['"]/i,
+  why:"Basic v hlavičce je jen base64 z „jméno:heslo“ — v kódu tedy leží přihlašovací údaje v čitelné podobě.",
+  fix:"Údaje přesuňte do proměnných prostředí a heslo po úniku změňte."},
+ {id:"document-cookie-nosecure", sev:"low", cat:"Autentizace a relace", title:"document.cookie bez příznaku Secure", conf:"overit",
+  pattern:/document\.cookie\s*=/, notPattern:/[Ss]ecure/,
+  why:"Cookie nastavená bez Secure může putovat i přes nešifrované HTTP spojení. Pokud drží cokoliv citlivého, je to problém.",
+  fix:"Citlivé cookies nastavujte na serveru s HttpOnly a Secure; v JS jen pro necitlivé preference."},
+
+ /* ---------- Soubory a deserializace (další) ---------- */
+ {id:"java-deser", sev:"crit", cat:"Soubory a deserializace", title:"Java nativní deserializace (ObjectInputStream / XMLDecoder)",
+  pattern:/new\s+ObjectInputStream|XMLDecoder\s*\(/, langs:["Java"],
+  why:"Java deserializace nedůvěryhodných dat je jedna z nejznámějších cest ke vzdálenému spuštění kódu.",
+  fix:"Nativní serializaci na vstupu nepoužívejte; přejděte na JSON s typovou kontrolou."},
+ {id:"dotnet-deser", sev:"crit", cat:"Soubory a deserializace", title:"BinaryFormatter a spol. (.NET deserializace)",
+  pattern:/BinaryFormatter|NetDataContractSerializer|SoapFormatter|ObjectStateFormatter/, langs:["C#"],
+  why:"BinaryFormatter při deserializaci nedůvěryhodných dat spouští kód — Microsoft ho označuje za nebezpečný a ve výchozím nastavení ho zakázal.",
+  fix:"Používejte System.Text.Json nebo jiný datový formát bez typových informací."},
+ {id:"js-deser", sev:"high", cat:"Soubory a deserializace", title:"Nebezpečná deserializace (node-serialize a spol.)",
+  pattern:/serialize\.unserialize\s*\(|require\(\s*['"]node-serialize['"]\s*\)|unserialize\s*\(\s*(req\.|data|input|payload)/, langs:["JavaScript","TypeScript"],
+  why:"node-serialize umí při unserialize spustit funkce vložené do dat (IIFE) — s daty od uživatele jde o RCE.",
+  fix:"Na výměnu dat používejte JSON.parse a strukturu po načtení validujte."},
+ {id:"xxe", sev:"high", cat:"Soubory a deserializace", title:"XML parser s povolenými externími entitami (XXE)",
+  pattern:/(LIBXML_NOENT|resolve_entities\s*=\s*True|setExpandEntityReferences\s*\(\s*true|disallow-doctype-decl['"]\s*,\s*false|ACCESS_EXTERNAL_DTD)/, tag:"CWE-611 · OWASP A05:2021",
+  why:"Povolené externí entity umožní útočníkovi přes XML číst soubory ze serveru nebo volat interní služby (XXE).",
+  fix:"DTD a externí entity zakažte; v libxml nepoužívejte LIBXML_NOENT | LIBXML_DTDLOAD na nedůvěryhodná data."},
+ {id:"zip-slip", sev:"high", cat:"Soubory a deserializace", title:"Rozbalování archivu bez kontroly cest (zip slip)",
+  pattern:/\.extractall\s*\(/, langs:["Python"], tag:"CWE-22 · OWASP A01:2021",
+  why:"extractall() bez kontroly jmen souborů umožní položkám typu ../../ přepsat soubory mimo cílovou složku.",
+  fix:"Před rozbalením ověřte, že kanonická cesta každé položky zůstává uvnitř cílové složky, nebo použijte filtr data_filter (Python 3.12+)."},
+ {id:"insecure-temp", sev:"med", cat:"Soubory a deserializace", title:"Předvídatelný dočasný soubor (mktemp / tempnam)",
+  pattern:/\b(mktemp|tempnam)\s*\(/, tag:"CWE-377 · OWASP A04:2021",
+  why:"mktemp/tempnam jen vymyslí jméno — mezi vymyšlením a vytvořením může útočník podstrčit vlastní soubor nebo symlink (race condition).",
+  fix:"Používejte mkstemp / NamedTemporaryFile / tmpfile, které soubor rovnou bezpečně vytvoří."},
+ {id:"chmod-777", sev:"med", cat:"Soubory a deserializace", title:"Oprávnění 777 na souboru/složce",
+  pattern:/chmod\s*\([^\n]*0?777|chmod\s+(-R\s+)?777|os\.chmod\s*\([^\n]*0o777/, tag:"CWE-732 · OWASP A05:2021",
+  why:"777 znamená čtení, zápis i spouštění pro všechny — včetně jiných uživatelů a procesů na serveru.",
+  fix:"Nastavujte nejmenší nutná práva, typicky 640 pro soubory a 750 pro složky."},
+ {id:"php-file-put-input", sev:"high", cat:"Soubory a deserializace", title:"Zápis souboru ze vstupu (PHP)",
+  pattern:/file_put_contents\s*\([^\n]*\$_(GET|POST|REQUEST)/, langs:["PHP"], tag:"CWE-434 · OWASP A01:2021",
+  why:"Když obsah i název souboru určuje vstup, útočník si na server zapíše vlastní skript a spustí ho.",
+  fix:"Názvy souborů generujte sami, obsah validujte a ukládejte mimo webroot."},
+
+ /* ---------- Konfigurace a debug (další) ---------- */
+ {id:"stack-trace", sev:"med", cat:"Konfigurace a debug", title:"Stack trace / interní chyba míří klientovi",
+  pattern:/(printStackTrace\s*\(|res\.(send|json)\s*\([^\n]*\.stack\b|traceback\.format_exc|detail\s*[:=]\s*(e|err|error)\.(message|stack))/, tag:"CWE-209 · OWASP A05:2021",
+  why:"Stack trace prozradí strukturu aplikace, cesty k souborům i verze knihoven — útočníkovi to výrazně usnadní další kroky.",
+  fix:"Klientovi vracejte obecnou chybovou zprávu a detail logujte jen na serveru."},
+ {id:"directory-listing", sev:"med", cat:"Konfigurace a debug", title:"Zapnutý výpis obsahu složek (directory listing)",
+  pattern:/(autoindex\s+on|Options\s+[^\n]*\bIndexes\b|directoryListing\s*[:=]\s*true|listDirectory\s*[:=]\s*true)/,
+  why:"Výpis složek odhalí zálohy, konfigurační soubory a skryté skripty, které na webu leží, ale nemají být vidět.",
+  fix:"Výpis složek vypněte (autoindex off / Options -Indexes) a citlivé soubory mějte mimo webroot."},
+ {id:"graphql-introspection", sev:"med", cat:"Konfigurace a debug", title:"GraphQL introspection / playground v produkci",
+  pattern:/(introspection\s*:\s*true|graphiql\s*:\s*true|playground\s*:\s*true)/i,
+  why:"Zapnutá introspekce zveřejní celé schéma API včetně interních mutací — kompletní mapu pro útočníka.",
+  fix:"V produkci introspekci i playground vypněte, nebo je chraňte autentizací."},
+ {id:"actuator-exposed", sev:"med", cat:"Konfigurace a debug", title:"Spring Boot Actuator vystavený bez omezení",
+  pattern:/(exposure\.include\s*[:=]\s*['"]?\*|management\.endpoint\.\w+\.enabled\s*=\s*true)/,
+  why:"Actuator endpointy (env, heapdump, configprops) prozradí tajemství i obsah paměti aplikace.",
+  fix:"Vystavte jen health/info, zbytek zakažte nebo chraňte autentizací a zvláštním portem."},
+ {id:"allowed-hosts-star", sev:"med", cat:"Konfigurace a debug", title:"Django ALLOWED_HOSTS = ['*']",
+  pattern:/ALLOWED_HOSTS\s*=\s*\[\s*['"]\*['"]\s*\]/, langs:["Python"],
+  why:"Hvězdička vypíná kontrolu Host hlavičky — otevírá cestu k otravě cache a podvržení odkazů v e-mailech na reset hesla.",
+  fix:"Vypište konkrétní domény aplikace."},
+ {id:"source-map", sev:"low", cat:"Konfigurace a debug", title:"Source mapy v produkčním buildu",
+  pattern:/(devtool\s*:\s*['"][^'"]*source-map|productionSourceMap\s*:\s*true)/,
+  why:"Publikované source mapy zpřístupní původní zdrojový kód včetně komentářů každému návštěvníkovi.",
+  fix:"Source mapy do produkce nenahrávejte, nebo je držte jen v interním úložišti pro error tracking."},
+ {id:"verbose-errors-config", sev:"med", cat:"Konfigurace a debug", title:"Zapnuté zobrazování chyb v konfiguraci",
+  pattern:/(display_errors\s*[:=,]\s*(On|on|1|true)|APP_DEBUG\s*=\s*true|WP_DEBUG'\s*,\s*true|error_reporting\s*\(\s*E_ALL\s*\))/,
+  why:"Detailní chyby na produkci prozrazují cesty, SQL dotazy i části konfigurace.",
+  fix:"Chyby zobrazujte jen ve vývoji; v produkci je zapisujte do logu a uživatelům ukazujte obecnou hlášku."},
+ {id:"no-helmet", sev:"low", cat:"Konfigurace a debug", title:"Express aplikace bez bezpečnostních HTTP hlaviček",
+  absent:{present:/require\(\s*['"]express['"]\s*\)|from\s+['"]express['"]|express\s*\(\s*\)/, absent:/helmet/}, langs:["JavaScript","TypeScript"], tag:"CWE-693 · OWASP A05:2021",
+  why:"Bez hlaviček jako X-Content-Type-Options, X-Frame-Options nebo Referrer-Policy prohlížeče nedostanou základní ochranu proti clickjackingu a MIME sniffingu.",
+  fix:"Přidejte balíček helmet (app.use(helmet())) a hlavičky případně dolaďte podle potřeby."},
+
+ /* ---------- Závislosti (další) ---------- */
+ {id:"requirements-unpinned", sev:"low", cat:"Závislosti", title:"Python závislost bez pevné verze",
+  pattern:/^\s*[A-Za-z][A-Za-z0-9_.-]*\s*$/, fileName:/requirements[^\/]*\.txt$/i, lineScan:true,
+  why:"Balíček bez verze nainstaluje pokaždé nejnovější vydání — včetně případné kompromitované verze.",
+  fix:"Verze připněte (balicek==1.2.3) a ideálně používejte hashe nebo lockfile (pip-tools / uv)."},
+ {id:"http-dep", sev:"med", cat:"Závislosti", title:"Závislost stahovaná přes nešifrované HTTP",
+  pattern:/"[a-z0-9@\/_.-]+"\s*:\s*"http:\/\/[^"]+"/i, exts:["json"],
+  why:"Balíček přes HTTP může kdokoli po cestě vyměnit za pozměněný — instalace pak spustí cizí kód.",
+  fix:"Používejte HTTPS adresy registru a pevné verze s lockfilem."},
+ {id:"postinstall-script", sev:"info", cat:"Závislosti", title:"Postinstall skript v package.json", conf:"overit",
+  pattern:/"postinstall"\s*:/, exts:["json"],
+  why:"Postinstall skripty se spouštějí automaticky při instalaci. U vlastního projektu je to v pořádku, ale stojí za kontrolu, co přesně dělají — u převzatého kódu jde o časté místo škodlivého kódu.",
+  fix:"Projděte obsah skriptu a ověřte, že nedělá nic neočekávaného (síťové požadavky, stahování souborů)."},
+
+ /* ---------- Webové rozhraní a prohlížeč ---------- */
+ {id:"target-blank", sev:"med", cat:"Webové rozhraní a prohlížeč", title:"target=_blank bez rel=noopener",
+  pattern:/target\s*=\s*["']_blank["']/, notPattern:/rel\s*=\s*["'][^"']*noopener/i, exts:["html","htm","vue","svelte","jsx","tsx","php"], tag:"CWE-1022 · OWASP A05:2021",
+  why:"Stránka otevřená přes target=_blank bez noopener může přes window.opener přesměrovat původní záložku na phishing (tabnabbing).",
+  fix:"K odkazům s target=_blank přidávejte rel=\"noopener noreferrer\"."},
+ {id:"iframe-sandbox", sev:"low", cat:"Webové rozhraní a prohlížeč", title:"iframe bez atributu sandbox",
+  pattern:/<iframe\b[^>]*>/, notPattern:/sandbox/i, exts:["html","htm","vue","svelte","php"], conf:"overit",
+  why:"Cizí obsah v iframu bez sandboxu může přesměrovávat stránku, spouštět stahování nebo se vydávat za váš web.",
+  fix:"Přidejte sandbox s nejmenší nutnou sadou povolení (např. sandbox=\"allow-scripts\" jen když je potřeba)."},
+ {id:"sri-missing", sev:"low", cat:"Webové rozhraní a prohlížeč", title:"Externí skript bez SRI (integrity)",
+  pattern:/<script\b[^>]*\ssrc\s*=\s*["']https?:\/\/[^"']*["'][^>]*>/, notPattern:/integrity\s*=/i, exts:["html","htm","vue","svelte","php"], tag:"CWE-353 · OWASP A08:2021",
+  why:"Skript z CDN bez atributu integrity se po kompromitaci CDN vymění za libovolný kód a prohlížeč ho bez protestu spustí.",
+  fix:"Ke skriptům z CDN přidejte integrity=\"sha384-…\" a crossorigin=\"anonymous\", nebo je hostujte sami."},
+ {id:"password-autocomplete", sev:"low", cat:"Webové rozhraní a prohlížeč", title:"Pole pro heslo bez autocomplete",
+  pattern:/<input\b[^>]*type\s*=\s*["']password["'][^>]*>/, notPattern:/autocomplete\s*=/i, exts:["html","htm","vue","svelte","php","jsx","tsx"],
+  why:"Bez autocomplete si prohlížeče a správci hesel špatně radí — u nového hesla má být new-password, u přihlášení current-password.",
+  fix:"Přidejte autocomplete=\"current-password\" (přihlášení) nebo \"new-password\" (registrace/změna)."},
+ {id:"form-http", sev:"med", cat:"Webové rozhraní a prohlížeč", title:"Formulář odesílaný přes HTTP",
+  pattern:/<form\b[^>]*action\s*=\s*["']http:\/\//i, exts:["html","htm","vue","svelte","php"],
+  why:"Data z formuláře (včetně hesel) půjdou nešifrovaně a kdokoli po cestě je přečte.",
+  fix:"Akce formulářů směrujte na HTTPS adresy a celý web servírujte přes HTTPS s HSTS."},
+
+ /* ---------- Ostatní (další) ---------- */
+ {id:"mass-assignment", sev:"med", cat:"Ostatní", title:"Celé tělo požadavku rovnou do modelu (mass assignment)", conf:"overit",
+  pattern:/\.(create|update|insert|save)\s*\(\s*req\.body\s*\)|new\s+[A-Z]\w*\s*\(\s*req\.body\s*\)|Object\.assign\s*\(\s*this\s*,\s*req\.body/, tag:"CWE-915 · OWASP A04:2021",
+  why:"Když se celý req.body zapíše do modelu, útočník může nastavit i pole, která v formuláři nejsou (role, isAdmin, cena).",
+  fix:"Z těla požadavku vybírejte výslovně jen povolená pole (whitelist)."},
+ {id:"redos", sev:"med", cat:"Ostatní", title:"Regulární výraz s vnořenými kvantifikátory (ReDoS)", conf:"overit",
+  pattern:/\([^()\n]*[+*]\)\s*[+*]|\([^()\n]*\{\d+,\}\)\s*[+*]/, tag:"CWE-1333 · OWASP A04:2021",
+  why:"Vzor typu (a+)+ dokáže na promyšleném vstupu počítat exponenciálně dlouho a položit server jedním požadavkem.",
+  fix:"Výraz zjednodušte, kvantifikátory nevnořujte a validaci vstupu omezte délkou."},
+ {id:"internal-ip", sev:"low", cat:"Ostatní", title:"Interní IP adresa v kódu",
+  pattern:/\b(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})\b/, tag:"CWE-200 · OWASP A05:2021",
+  why:"Adresy z privátních rozsahů prozrazují strukturu interní sítě a v produkčním kódu obvykle znamenají natvrdo zapsaný cíl, který venku nebude fungovat.",
+  fix:"Cíle přesuňte do konfigurace / proměnných prostředí podle prostředí."}
+];
+
+RULES = RULES.concat(RULES2);
+(function(){
+  var byId = {};
+  RULES.forEach(function(r){ byId[r.id] = r; if (!r.tag) r.tag = CAT_TAG[r.cat] || ""; });
+  // Přesnější zařazení pro vybraná původní pravidla
+  var TAG_OV = {
+    "ssrf":"CWE-918 · OWASP A10:2021", "path-traversal":"CWE-22 · OWASP A01:2021",
+    "pickle":"CWE-502 · OWASP A08:2021", "unserialize-php":"CWE-502 · OWASP A08:2021",
+    "yaml-load":"CWE-502 · OWASP A08:2021", "upload-exec":"CWE-434 · OWASP A01:2021",
+    "cors-wildcard":"CWE-942 · OWASP A05:2021", "jwt-none":"CWE-347 · OWASP A07:2021",
+    "jwt-no-verify":"CWE-347 · OWASP A07:2021", "token-localstorage":"CWE-922 · OWASP A07:2021",
+    "password-compare":"CWE-208 · OWASP A07:2021", "empty-catch":"CWE-390 · OWASP A09:2021",
+    "console-secret":"CWE-532 · OWASP A09:2021", "commented-auth":"CWE-862 · OWASP A01:2021",
+    "csrf-off":"CWE-352 · OWASP A01:2021", "tls-off":"CWE-295 · OWASP A02:2021",
+    "weak-hash":"CWE-327 · OWASP A02:2021", "math-random":"CWE-338 · OWASP A02:2021",
+    "exec-interp":"CWE-78 · OWASP A03:2021", "exposed-env-file":"CWE-200 · OWASP A05:2021"
+  };
+  Object.keys(TAG_OV).forEach(function(id){ if (byId[id]) byId[id].tag = TAG_OV[id]; });
+  // Pravidla, která cíleně pracují s komentáři, a brány pro hodnoty tajemství
+  if (byId["todo-security"]) byId["todo-security"].comments = true;
+  if (byId["commented-auth"]) byId["commented-auth"].comments = true;
+  if (byId["generic-secret"]) byId["generic-secret"].gate = "secret";
+  if (byId["env-secret"]) byId["env-secret"].gate = "secret";
+})();
+
+var CATEGORIES = [];
+(function(){
+  var seen = {};
+  RULES.forEach(function(r){ if(!seen[r.cat]){ seen[r.cat]=0; CATEGORIES.push(r.cat);} seen[r.cat]++; });
+  window.__catCounts = seen;
+})();
+
+/* ---------------- Skenování ---------------- */
+var MAX_FILE = 512*1024;
+
+/* ---------------- Přesnost: pomocné funkce ---------------- */
+// Odstřihne komentáře a dokumentační bloky, ale zachová řetězce a čísla řádků
+// (komentář se nahradí mezerami). Zakomentovaný kód pak nespouští nálezy.
+function stripComments(content, lang, name){
+  var ext = extOf(name);
+  if (ext === "env") return content; // v .env je i zakomentované tajemství pořád únik
+  var base = name.split("/").pop().toLowerCase();
+  var hash = ["Python","Ruby","Shell","YAML","TOML","Perl","R","Konfigurace"].indexOf(lang) >= 0 || base === "dockerfile" || base === "makefile";
+  var slash = ["JavaScript","TypeScript","PHP","Java","Go","C#","C / C++","Rust","Swift","Kotlin","Scala","Vue","Svelte"].indexOf(lang) >= 0;
+  var htmlC = ["HTML","Vue","Svelte"].indexOf(lang) >= 0;
+  var sqlDash = lang === "SQL";
+  var tpl = ["JavaScript","TypeScript","Go","Kotlin","Scala","Swift","C#","Java"].indexOf(lang) >= 0;
+  if (!hash && !slash && !htmlC && !sqlDash) return content;
+  var out = [], i = 0, n = content.length, state = "code";
+  while (i < n){
+    var c = content[i], c2 = content.substr(i,2), c3 = content.substr(i,3);
+    if (state === "code"){
+      if (htmlC && content.substr(i,4) === "<!--"){ state = "htmlc"; out.push("    "); i += 4; continue; }
+      if (slash && c2 === "/*"){ state = "block"; out.push("  "); i += 2; continue; }
+      if (slash && c2 === "//"){ state = "line"; out.push("  "); i += 2; continue; }
+      if (lang === "PHP" && c === "#"){ state = "line"; out.push(" "); i++; continue; }
+      if (sqlDash && c2 === "--" && (i+2 >= n || /\s/.test(content[i+2]))){ state = "line"; out.push("  "); i += 2; continue; }
+      if (hash && c === "#"){ state = "line"; out.push(" "); i++; continue; }
+      if (lang === "Python" && (c3 === '"""' || c3 === "'''")){ state = c3 === '"""' ? "tripleD" : "tripleS"; out.push("   "); i += 3; continue; }
+      if (c === "'"){ state = "sq"; out.push(c); i++; continue; }
+      if (c === '"'){ state = "dq"; out.push(c); i++; continue; }
+      if (c === "`" && tpl){ state = "tpl"; out.push(c); i++; continue; }
+      out.push(c); i++; continue;
+    }
+    if (state === "line"){
+      if (c === "\n"){ state = "code"; out.push(c); } else out.push(" ");
+      i++; continue;
+    }
+    if (state === "block"){
+      if (c2 === "*/"){ state = "code"; out.push("  "); i += 2; continue; }
+      out.push(c === "\n" ? "\n" : " "); i++; continue;
+    }
+    if (state === "htmlc"){
+      if (content.substr(i,3) === "-->"){ state = "code"; out.push("   "); i += 3; continue; }
+      out.push(c === "\n" ? "\n" : " "); i++; continue;
+    }
+    if (state === "sq" || state === "dq" || state === "tpl"){
+      var q = state === "sq" ? "'" : state === "dq" ? '"' : "`";
+      if (c === "\\"){ out.push(c); if (i+1 < n) out.push(content[i+1]); i += 2; continue; }
+      if (c === q){ state = "code"; out.push(c); i++; continue; }
+      if (c === "\n" && state !== "tpl"){ state = "code"; out.push(c); i++; continue; }
+      out.push(c); i++; continue;
+    }
+    // tripleS / tripleD (Python docstringy)
+    var tq = state === "tripleS" ? "'''" : '"""';
+    if (c3 === tq){ state = "code"; out.push("   "); i += 3; continue; }
+    out.push(c === "\n" ? "\n" : " "); i++; continue;
+  }
+  return out.join("");
+}
+
+function shannonEntropy(s){
+  var f = {}, i, e = 0;
+  for (i = 0; i < s.length; i++) f[s[i]] = (f[s[i]]||0) + 1;
+  for (var k in f){ var p = f[k] / s.length; e -= p * Math.log(p) / Math.LN2; }
+  return e;
+}
+function looksPlaceholder(v){
+  return /example|sample|changeme|change[-_ ]?me|your[-_ ]|placeholder|dummy|fake|xxxx|todo|insert[-_ ]|zmente|priklad|ukazk|sem[-_ ]|doplnte/i.test(v);
+}
+// Brána pro pravidla o tajemstvích: zástupné hodnoty se přeskakují,
+// u obecného pravidla se navíc vyžaduje dostatečná entropie / délka hodnoty.
+function secretValueOk(line, rule){
+  var vals = [], m, re = /["']([^"'\n]{1,200})["']/g;
+  while ((m = re.exec(line))) vals.push(m[1]);
+  if (!vals.length) return true;
+  vals.sort(function(a,b){ return b.length - a.length; });
+  var v = vals[0];
+  if (looksPlaceholder(v)) return false;
+  if (rule.id === "generic-secret"){
+    if (/^(password|heslo|secret|admin|test|demo|default|123456|12345678|qwerty|letmein)$/i.test(v)) return true;
+    if (v.length >= 8 && shannonEntropy(v) >= 3.3) return true;
+    if (v.length >= 16) return true;
+    return false;
+  }
+  return true;
+}
+function isTestPath(name){
+  return /(^|\/)(tests?|__tests__|spec|fixtures?|examples?|samples?|__mocks__|mocks?|demo)(\/|$)/i.test(name) ||
+         /\.(test|spec)\.[a-z0-9]+$/i.test(name) || /_test\.[a-z0-9]+$/i.test(name) || /(^|\/)test_[^\/]+\.py$/i.test(name);
+}
+function isExampleFile(name){
+  return /(^|\/)\.env\.(example|sample|template|dist)$/i.test(name) || /\.(example|sample|template)$/i.test(name) || /-example\.[a-z0-9]+$/i.test(name);
+}
+
+/* ---------------- Přesnost: definice pravidel, ukázky, příkladové klíče ----------------
+   Řádek, který sám definuje kontrolní pravidlo (jeho název, vzor, popis rizika
+   nebo opravy), není spustitelný kód — shody na něm nejsou nálezy. Stejně tak
+   řádek, který je celý jen řetězcovým literálem v poli dat (typicky vestavěná
+   ukázka nebo testovací fixture), popisuje cizí kód, ale sám ho nespouští. */
+function isScannerMetaLine(line){
+  var t = String(line).trim();
+  if (/^\{?\s*id\s*:\s*["'][a-z0-9_-]+["']\s*,\s*sev\s*:/i.test(t)) return true;
+  if (/\bpattern\s*:\s*(\/|new\s+RegExp)/.test(t)) return true;
+  if (/^(why|fix|title|cat|sev|tag)\s*:\s*["']/.test(t)) return true;
+  if (/\babsent\s*:\s*\{/.test(t)) return true;
+  return false;
+}
+function isStringDataLine(raw){
+  var t = String(raw).trim();
+  if (t.length < 2) return false;
+  if (/^"(?:[^"\\]|\\.)*"\s*,?;?$/.test(t)) return true;
+  if (/^'(?:[^'\\]|\\.)*'\s*,?;?$/.test(t)) return true;
+  if (/^`(?:[^`\\]|\\.)*`\s*,?;?$/.test(t)) return true;
+  return false;
+}
+function isFormatSecretRule(rule){
+  return rule.cat === "Tajemství a klíče" && rule.id !== "generic-secret" && rule.id !== "env-secret";
+}
+// Token je zjevně příklad z dokumentace nebo návodu, ne skutečné tajemství:
+// obsahuje slovo example, známý úryvek z dokumentace Stripe, nebo po sobě
+// jdoucí sekvence znaků, které náhodný klíč prakticky nikdy nemá.
+function isExampleToken(tok){
+  return /example/i.test(tok) || tok.indexOf("4eC39HqLyjWDarjtT1zdp7dc") >= 0 ||
+         /abcdef1234567890|1234567890abcdef|abcdef0123456789/i.test(tok) ||
+         /^(.{2,4})\1{3,}$/.test(tok);
+}
+function lineTokensAllExamples(line){
+  var toks = String(line).match(/[A-Za-z0-9_\-.]{16,}/g);
+  if (!toks || !toks.length) return false;
+  return toks.every(isExampleToken);
+}
+function isExampleStringLine(raw, rule, line){
+  if (!isStringDataLine(raw)) return false;
+  // Řetězec s formátovým tajemstvím, které nevypadá jako příklad, se hlásí dál.
+  if (isFormatSecretRule(rule) && !lineTokensAllExamples(line)) return false;
+  return true;
+}
+function hasCommentMarker(raw){
+  return /(\/\/|\/\*|<!--|^\s*\*)/.test(raw) || /(^|\s)#/.test(raw);
+}
+function dequote(line){
+  return String(line).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+}
+
+/* ---------------- Přesnost: bezpečné použití innerHTML ----------------
+   Zápis do innerHTML se nehlásí, když jde z řádku samotného nebo ze stavby
+   proměnné v témže souboru poznat, že se do něj skládají jen statické
+   řetězce, čísla, interní konstanty a hodnoty prošlé escapovací funkcí.
+   Jakýkoli neprokázaný vstup (proměnná bez dohledatelného původu, vlastnost
+   s daty jako .file/.title/.q, požadavek od uživatele) nález ponechá. */
+var SAFE_PROP = {sev:1, label:1, line:1, lines:1, count:1, length:1, size:1, index:1, order:1, weight:1};
+var NUMERIC_NAME = /(score|count|total|num|sum|len|size|idx|index|pct|offset|limit|page|step|width|height)/i;
+function splitTopLevelExpr(expr, sep){
+  var parts = [], depth = 0, q = null, start = 0, i, c;
+  for (i = 0; i < expr.length; i++){
+    c = expr[i];
+    if (q){ if (c === "\\"){ i++; continue; } if (c === q) q = null; continue; }
+    if (c === "'" || c === '"' || c === "`"){ q = c; continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (depth === 0 && expr.substr(i, sep.length) === sep){ parts.push(expr.slice(start, i)); i += sep.length - 1; start = i + 1; }
+  }
+  parts.push(expr.slice(start));
+  return parts;
+}
+function topLevelIndexOf(expr, ch){
+  var depth = 0, q = null, i, c;
+  for (i = 0; i < expr.length; i++){
+    c = expr[i];
+    if (q){ if (c === "\\"){ i++; continue; } if (c === q) q = null; continue; }
+    if (c === "'" || c === '"' || c === "`"){ q = c; continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (depth === 0 && c === ch) return i;
+  }
+  return -1;
+}
+function wrapsWholeParens(e){
+  if (e[0] !== "(") return false;
+  var depth = 0, q = null, i, c;
+  for (i = 0; i < e.length; i++){
+    c = e[i];
+    if (q){ if (c === "\\"){ i++; continue; } if (c === q) q = null; continue; }
+    if (c === "'" || c === '"' || c === "`"){ q = c; continue; }
+    if (c === "(") depth++;
+    else if (c === ")"){ depth--; if (depth === 0) return i === e.length - 1; }
+  }
+  return false;
+}
+function callEndIndex(e, openIdx){
+  var depth = 0, q = null, i, c;
+  for (i = openIdx; i < e.length; i++){
+    c = e[i];
+    if (q){ if (c === "\\"){ i++; continue; } if (c === q) q = null; continue; }
+    if (c === "'" || c === '"' || c === "`"){ q = c; continue; }
+    if (c === "(") depth++;
+    else if (c === ")"){ depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+function extractFirstExpr(s){
+  var depth = 0, q = null, i, c;
+  for (i = 0; i < s.length; i++){
+    c = s[i];
+    if (q){ if (c === "\\"){ i++; continue; } if (c === q) q = null; continue; }
+    if (c === "'" || c === '"' || c === "`"){ q = c; continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}"){ if (depth === 0) return s.slice(0, i); depth--; }
+    else if (c === ";" && depth === 0) return s.slice(0, i);
+  }
+  return s;
+}
+function isStringLiteralExpr(e){
+  if (e.length < 2) return false;
+  var q = e[0];
+  if (q !== "'" && q !== '"' && q !== "`") return false;
+  var i = 1;
+  while (i < e.length){
+    if (e[i] === "\\"){ i += 2; continue; }
+    if (e[i] === q) return i === e.length - 1;
+    i++;
+  }
+  return false;
+}
+function findAssignmentExprs(name, lines){
+  var out = [], i, j, m, rhs;
+  var reStart = new RegExp("^\\s*(?:var\\s+|let\\s+|const\\s+)?" + name + "\\s*\\+?=(?!=)\\s*(.*)$");
+  var rePlus = new RegExp("(?:^|[^\\w$.])" + name + "\\s*\\+=\\s*(.*)$");
+  for (i = 0; i < lines.length; i++){
+    m = lines[i].match(reStart) || lines[i].match(rePlus);
+    if (!m) continue;
+    rhs = m[1];
+    j = i + 1;
+    while (j < lines.length && (/^\s*(\+|\?|:)/.test(lines[j]) || /\+\s*$/.test(rhs))){ rhs += "\n" + lines[j]; j++; }
+    out.push(rhs);
+  }
+  return out;
+}
+function chainSafe(e, lines, visited, depth){
+  e = String(e).trim();
+  if (!e) return true;
+  if (/^-?\d+(\.\d+)?$/.test(e)) return true;
+  var props = e.match(/[A-Za-z_$][\w$]*/g) || [];
+  if (!props.length) return false;
+  var base = props[0], last = props[props.length - 1];
+  if (base === "Math") return true;
+  if (SAFE_PROP[last]) return true;
+  if (/\[/.test(e) && props.some(function(p){ return /(count|total|score)/i.test(p); })) return true;
+  var baseRhs = findAssignmentExprs(base, lines);
+  for (var k = 0; k < baseRhs.length; k++){
+    var bt = baseRhs[k].trim();
+    if (bt[0] === "{" || bt[0] === "[") return true; // interní mapa konstant v témže souboru
+  }
+  if (props.length > 1 && e !== base) return false; // datová vlastnost bez escapování
+  if (NUMERIC_NAME.test(base)) return true;
+  if (visited[base]) return true;
+  if (depth > 5) return false;
+  if (!baseRhs.length) return false; // původ hodnoty nelze dohledat
+  visited[base] = 1;
+  return baseRhs.every(function(r){ return exprSafe(r, lines, visited, depth + 1); });
+}
+function exprSafe(e, lines, visited, depth){
+  if (depth > 6) return false;
+  e = String(e).trim().replace(/;+\s*$/, "").trim();
+  if (!e) return true;
+  if (/^-?\d+(\.\d+)?$/.test(e)) return true;
+  if (/^(true|false|null|undefined)$/.test(e)) return true;
+  if (e[0] === "(" && wrapsWholeParens(e)) e = e.slice(1, -1).trim();
+  if (isStringLiteralExpr(e)){
+    if (e[0] !== "`") return true;
+    var ti = 0, ok = true;
+    while ((ti = e.indexOf("${", ti)) >= 0){
+      var d = 1, j = ti + 2, q = null, c;
+      for (; j < e.length; j++){
+        c = e[j];
+        if (q){ if (c === "\\") j++; else if (c === q) q = null; continue; }
+        if (c === "'" || c === '"' || c === "`"){ q = c; continue; }
+        if (c === "{") d++; else if (c === "}"){ d--; if (!d) break; }
+      }
+      if (!exprSafe(e.slice(ti + 2, j), lines, visited, depth + 1)) ok = false;
+      ti = j + 1;
+    }
+    return ok;
+  }
+  var cm = e.match(/^(esc|escapeHtml|escapeHTML|escape|sanitizeHtml|sanitize|DOMPurify\.sanitize)\s*\(/);
+  if (cm && callEndIndex(e, e.indexOf("(")) === e.length - 1) return true;
+  var mc = e.match(/^(.*)\.(join|toFixed|toLocaleString|toPrecision)\((.*)\)$/s);
+  if (mc && callEndIndex(e, e.lastIndexOf("(")) === e.length - 1){
+    return exprSafe(mc[1], lines, visited, depth + 1) && exprSafe(mc[3], lines, visited, depth + 1);
+  }
+  var qi = topLevelIndexOf(e, "?");
+  if (qi >= 0){
+    var rest = e.slice(qi + 1), ci = topLevelIndexOf(rest, ":");
+    if (ci < 0) return false;
+    return exprSafe(rest.slice(0, ci), lines, visited, depth + 1) && exprSafe(rest.slice(ci + 1), lines, visited, depth + 1);
+  }
+  var parts = splitTopLevelExpr(e, "||");
+  if (parts.length > 1) return parts.every(function(p){ return exprSafe(p, lines, visited, depth + 1); });
+  parts = splitTopLevelExpr(e, "&&");
+  if (parts.length > 1) return parts.every(function(p){ return exprSafe(p, lines, visited, depth + 1); });
+  parts = splitTopLevelExpr(e, "+");
+  if (parts.length > 1) return parts.every(function(p){ return exprSafe(p, lines, visited, depth + 1); });
+  if (/^[\w\s\.\(\)\[\],+\-*\/%<>=!]+$/.test(e) && !/['"`]/.test(e)){
+    var chains = e.match(/[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*|\s*\[[^\]]*\])*/g) || [];
+    if (chains.length) return chains.every(function(ch){ return chainSafe(ch, lines, visited, depth + 1); });
+  }
+  return chainSafe(e, lines, visited, depth);
+}
+function isSafeHtmlSink(line, lines){
+  var rhs = null, m = String(line).match(/\.innerHTML\s*=\s*(.*)$/) || String(line).match(/\.outerHTML\s*=\s*(.*)$/);
+  if (m) rhs = m[1];
+  else if (/\.insertAdjacentHTML\s*\(/.test(line)){
+    var open = line.indexOf("(", line.indexOf("insertAdjacentHTML"));
+    var close = callEndIndex(line, open);
+    if (open < 0 || close < 0) return false;
+    var args = splitTopLevelExpr(line.slice(open + 1, close), ",");
+    rhs = args[args.length - 1] || "";
+  }
+  if (rhs === null) return false;
+  return exprSafe(extractFirstExpr(rhs), lines, {}, 0);
+}
+
+function scanFiles(files){
+  // files: [{name, content}]
+  var findings = [];
+  var byKey = {};
+  function add(rule, f, line, snippet, testCtx){
+    var key = rule.id + "|" + f.name;
+    var ex = byKey[key];
+    if (ex){
+      ex.count++;
+      if (ex.lines.length < 8 && ex.lines.indexOf(line) === -1) ex.lines.push(line);
+      return;
+    }
+    var fd = {rule:rule, file:f.name, line:line, lines:[line], count:1, snippet:snippet, lang:langOf(f.name), testCtx:!!testCtx};
+    byKey[key] = fd; findings.push(fd);
+  }
+  files.forEach(function(f){
+    var lang = langOf(f.name);
+    var ext = extOf(f.name);
+    var testCtx = isTestPath(f.name);
+    var exampleFile = isExampleFile(f.name);
+    var code = stripComments(f.content, lang, f.name);
+    var codeLines = code.split("\n");
+    var rawLines = f.content.split("\n");
+    // Minifikované / bundlované soubory se přeskakují — vzory v nich nedávají smysl.
+    var minified = codeLines.some(function(l){ return l.length > 10000; });
+    if (minified) return;
+    RULES.forEach(function(rule){
+      if (rule.langs && rule.langs.indexOf(lang) === -1) return;
+      if (rule.exts && rule.exts.indexOf(ext) === -1) return;
+      if (exampleFile && rule.cat === "Tajemství a klíče" && !rule.fileName) return;
+      if (rule.fileName){
+        if (!rule.fileName.test(f.name)) return;
+        if (!rule.lineScan){
+          add(rule, f, 1, (rawLines[0]||"").trim(), testCtx);
+          return;
+        }
+      }
+      if (rule.absent){
+        if (rule.absent.present.test(code) && !rule.absent.absent.test(code)){
+          var m = code.match(rule.absent.present);
+          var ln = m ? code.slice(0, m.index).split("\n").length : 1;
+          add(rule, f, ln, (codeLines[ln-1]||"").trim(), testCtx);
+        }
+        return;
+      }
+      if (rule.multiline){
+        var flags = rule.pattern.flags;
+        if (flags.indexOf("g") === -1) flags += "g";
+        var re = new RegExp(rule.pattern.source, flags), mm, guard = 0;
+        while ((mm = re.exec(code)) && guard++ < 20){
+          var l2 = code.slice(0, mm.index).split("\n").length;
+          var mline = (codeLines[l2-1]||"");
+          if (!isScannerMetaLine(mline) && !isExampleStringLine(rawLines[l2-1]||mline, rule, mline))
+            add(rule, f, l2, mline.trim(), testCtx);
+          if (mm[0].length === 0) re.lastIndex++;
+        }
+        return;
+      }
+      if (rule.whole){
+        var m2 = code.match(rule.pattern);
+        if (m2){
+          var before = code.slice(0, m2.index).split("\n");
+          var wline = (codeLines[before.length-1]||"");
+          if (!isScannerMetaLine(wline) && !isExampleStringLine(rawLines[before.length-1]||wline, rule, wline))
+            add(rule, f, before.length, wline.trim(), testCtx);
+        }
+        return;
+      }
+      var src = rule.comments ? rawLines : codeLines;
+      for (var i=0;i<src.length;i++){
+        var line = src[i];
+        if (line.length > 2000) continue;
+        if (rule.pattern.test(line)){
+          if (rule.notPattern && rule.notPattern.test(line)) continue;
+          if (rule.gate === "secret" && !secretValueOk(line, rule)) continue;
+          if (isScannerMetaLine(line)) continue;
+          if (isExampleStringLine(rawLines[i]||line, rule, line)) continue;
+          if (rule.comments && !hasCommentMarker(rawLines[i]||"")) continue;
+          if (rule.id === "password-compare" && !rule.pattern.test(dequote(line))) continue;
+          if ((rule.id === "innerhtml" || rule.id === "outerhtml") && isSafeHtmlSink(line, codeLines)) continue;
+          if (isFormatSecretRule(rule) && lineTokensAllExamples(line)) continue;
+          add(rule, f, i+1, (rawLines[i]||"").trim(), testCtx);
+        }
+      }
+    });
+  });
+
+  /* ----- Křížové kontroly napříč soubory projektu ----- */
+  var lower = files.map(function(x){ return x.name.toLowerCase(); });
+  function findFile(re){ for (var i=0;i<files.length;i++) if (re.test(files[i].name)) return files[i]; return null; }
+  var pkg = findFile(/(^|\/)package\.json$/i);
+  var hasLock = lower.some(function(n){ return /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(n); });
+  if (pkg && !hasLock){
+    add({id:"no-lockfile", sev:"low", cat:"Závislosti", title:"package.json bez lockfile", tag:"CWE-1104 · OWASP A06:2021",
+      why:"Bez lockfile (package-lock.json / yarn.lock / pnpm-lock.yaml) se při každé instalaci mohou stáhnout jiné verze závislostí, než jaké jste testovali — včetně kompromitovaných.",
+      fix:"Nainstalujte závislosti a výsledný lockfile commitujte do repozitáře; v CI používejte npm ci."},
+      pkg, 1, "", isTestPath(pkg.name));
+  }
+  var envFile = files.filter(function(x){ var b = x.name.split("/").pop().toLowerCase(); return b === ".env"; })[0];
+  var gi = findFile(/(^|\/)\.gitignore$/i);
+  if (envFile && gi && !/^\s*\.env(\s|$|\/|\*)/m.test(gi.content)){
+    add({id:"gitignore-env", sev:"med", cat:"Konfigurace a debug", title:".gitignore nepokrývá .env", tag:"CWE-200 · OWASP A05:2021",
+      why:"V projektu je .env i .gitignore, ale .gitignore soubor .env nezakrývá — jedno git add . a všechna tajemství jsou v repozitáři.",
+      fix:"Přidejte do .gitignore řádek .env a zkontrolujte historii, jestli už .env někdy commitnutý nebyl."},
+      gi, 1, "", false);
+  }
+
+  findings.sort(function(a,b){
+    var d = SEV[a.rule.sev].order - SEV[b.rule.sev].order;
+    if (d) return d;
+    if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+    return a.line - b.line;
+  });
+  return findings;
+}
+
+function computeScore(findings){
+  var s = 100;
+  findings.forEach(function(f){ s -= SEV[f.rule.sev].weight * (f.testCtx ? 0.5 : 1); });
+  return Math.max(0, Math.round(s));
+}
+
+/* ---------------- UI: záložky ---------------- */
+var tabs = ["files","paste","github"];
+tabs.forEach(function(t){
+  document.getElementById("tab-"+t).addEventListener("click", function(){
+    tabs.forEach(function(x){
+      document.getElementById("tab-"+x).setAttribute("aria-selected", x===t ? "true":"false");
+      document.getElementById("pane-"+x).hidden = x!==t;
+    });
+  });
+});
+
+function setStatus(msg, kind){
+  var el = document.getElementById("status");
+  el.textContent = msg || "";
+  el.className = "status" + (msg ? " show " + (kind||"info") : "");
+}
+function setProgress(pct){
+  var wrap = document.getElementById("progress"), bar = document.getElementById("progressBar");
+  if (pct === null){ wrap.className = "progress"; return; }
+  wrap.className = "progress show"; bar.style.width = pct + "%";
+}
+
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+/* ---------------- Výsledky ---------------- */
+var lastReport = null; // {files, findings, score, scannedAt}
+var activeSevFilter = "all";
+var activeQuery = "";
+
+function renderResults(files, findings){
+  var score = computeScore(findings);
+  lastReport = {files:files, findings:findings, score:score, scannedAt:new Date()};
+  var counts = {crit:0, high:0, med:0, low:0, info:0};
+  findings.forEach(function(f){ counts[f.rule.sev]++; });
+  var totalLines = files.reduce(function(a,f){ return a + f.content.split("\n").length; }, 0);
+  var totalOcc = findings.reduce(function(a,f){ return a + (f.count||1); }, 0);
+  var langs = {};
+  files.forEach(function(f){ langs[langOf(f.name)] = true; });
+  var ringColor = score >= 80 ? "var(--ok)" : score >= 50 ? "var(--med)" : "var(--crit)";
+  var verdict = score >= 90 ? "Vypadá dobře — jen drobnosti" :
+                score >= 80 ? "Solidní, ale pár věcí opravte" :
+                score >= 50 ? "Před nasazením opravte závažné nálezy" :
+                score >= 25 ? "V tomhle stavu nenasazovat" : "Kritický stav — nenasazovat";
+  var C = 2*Math.PI*52;
+
+  var html = "";
+  html += '<div class="scorecard">';
+  html += '<div class="score-ring"><svg width="118" height="118" viewBox="0 0 118 118">'
+        + '<circle cx="59" cy="59" r="52" fill="none" stroke="var(--line)" stroke-width="10"/>'
+        + '<circle cx="59" cy="59" r="52" fill="none" stroke="'+ringColor+'" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-score/100)).toFixed(1)+'"/>'
+        + '</svg><div class="score-num"><div><b>'+score+'</b><br><span>skóre / 100</span></div></div></div>';
+  html += '<div class="score-side"><h2>'+esc(verdict)+'</h2>'
+        + '<p>Zkontrolováno <b>'+files.length+'</b> souborů · '+totalLines.toLocaleString("cs-CZ")+' řádků · jazyky: '+esc(Object.keys(langs).join(", "))
+        + ' · nalezeno <b>'+findings.length+'</b> nálezů'+(totalOcc > findings.length ? ' (celkem '+totalOcc+' výskytů)' : '')+'.</p>'
+        + '<div class="sevcounts">'
+        + '<span class="sevcount crit">Kritické: '+counts.crit+'</span>'
+        + '<span class="sevcount high">Vysoké: '+counts.high+'</span>'
+        + '<span class="sevcount med">Střední: '+counts.med+'</span>'
+        + '<span class="sevcount low">Nízké: '+counts.low+'</span>'
+        + '<span class="sevcount">Info: '+counts.info+'</span>'
+        + '</div></div></div>';
+
+  if (findings.length === 0){
+    html += '<div class="clean"><h2>Žádné nálezy</h2><p>V kontrolovaných souborech jsme nenašli žádný ze vzorů, které sledujeme. To je dobrá zpráva — neznamená to ale záruku, že je kód bezpečný. Před ostrým nasazením doporučujeme ještě ruční kontrolu přihlašování, oprávnění a práce se vstupy.</p></div>';
+  } else {
+    html += '<div class="toolbar" role="group" aria-label="Filtry nálezů">'
+      + '<button class="fbtn" data-sev="all" aria-pressed="true">Vše ('+findings.length+')</button>'
+      + '<button class="fbtn" data-sev="crit" aria-pressed="false">Kritické ('+counts.crit+')</button>'
+      + '<button class="fbtn" data-sev="high" aria-pressed="false">Vysoké ('+counts.high+')</button>'
+      + '<button class="fbtn" data-sev="med" aria-pressed="false">Střední ('+counts.med+')</button>'
+      + '<button class="fbtn" data-sev="low" aria-pressed="false">Nízké ('+counts.low+')</button>'
+      + '<span class="spacer"></span>'
+      + '<span class="searchbox"><input type="search" id="findSearch" placeholder="Hledat v nálezech…" aria-label="Hledat v nálezech"></span>'
+      + '<button class="btn" id="dlReport" type="button">Stáhnout report (.md)</button>'
+      + '<button class="btn" id="cpReport" type="button">Kopírovat report</button>'
+      + '</div><div id="findingsList"></div>';
+  }
+
+  var box = document.getElementById("results");
+  box.innerHTML = html;
+  box.className = "show";
+  activeSevFilter = "all"; activeQuery = "";
+  if (findings.length){
+    renderFindingsList();
+    box.querySelectorAll(".fbtn").forEach(function(b){
+      b.addEventListener("click", function(){
+        activeSevFilter = b.getAttribute("data-sev");
+        box.querySelectorAll(".fbtn").forEach(function(x){ x.setAttribute("aria-pressed", x===b ? "true":"false"); });
+        renderFindingsList();
+      });
+    });
+    document.getElementById("findSearch").addEventListener("input", function(e){
+      activeQuery = e.target.value.toLowerCase(); renderFindingsList();
+    });
+    document.getElementById("dlReport").addEventListener("click", downloadReport);
+    document.getElementById("cpReport").addEventListener("click", copyReport);
+  }
+  box.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+function renderFindingsList(){
+  var list = document.getElementById("findingsList");
+  if (!list || !lastReport) return;
+  var items = lastReport.findings.filter(function(f){
+    if (activeSevFilter !== "all" && f.rule.sev !== activeSevFilter) return false;
+    if (activeQuery){
+      var hay = (f.rule.title + " " + f.file + " " + f.rule.cat + " " + f.snippet).toLowerCase();
+      if (hay.indexOf(activeQuery) === -1) return false;
+    }
+    return true;
+  });
+  if (!items.length){ list.innerHTML = '<p class="empty-note">Žádné nálezy neodpovídají zvolenému filtru.</p>'; return; }
+  var html = "", lastCat = null;
+  items.forEach(function(f){
+    if (f.rule.cat !== lastCat){ lastCat = f.rule.cat; html += '<div class="grouptitle">'+esc(lastCat)+'</div>'; }
+    var snippet = f.snippet.length > 300 ? f.snippet.slice(0,300) + " …" : f.snippet;
+    var linesTxt = (f.lines && f.lines.length > 1)
+      ? 'řádky ' + f.lines.join(", ") + (f.count > f.lines.length ? " …" : "")
+      : 'řádek ' + f.line;
+    var tags = "";
+    if (f.rule.tag) tags += '<span class="tag">'+esc(f.rule.tag)+'</span>';
+    if (f.count > 1) tags += '<span class="tag">'+f.count+'× v tomto souboru</span>';
+    if (f.testCtx) tags += '<span class="tag testc">test / ukázka — poloviční dopad na skóre</span>';
+    if (f.rule.conf === "overit") tags += '<span class="tag warn">k ověření v kontextu</span>';
+    html += '<article class="finding">'
+      + '<div class="finding-head"><span class="badge '+f.rule.sev+'">'+SEV[f.rule.sev].label+'</span>'
+      + '<h3>'+esc(f.rule.title)+'</h3></div>'
+      + '<div class="loc">'+esc(f.file)+' : '+linesTxt+' · '+esc(f.lang)+'</div>'
+      + '<div class="snippet"><span class="ln">'+f.line+' │ </span>'+esc(snippet)+'</div>'
+      + '<p>'+esc(f.rule.why)+'</p>'
+      + '<div class="fix"><b>Oprava:</b> '+esc(f.rule.fix)+'</div>'
+      + (tags ? '<div class="tags">'+tags+'</div>' : '')
+      + '</article>';
+  });
+  list.innerHTML = html;
+}
+
+function reportMarkdown(){
+  var r = lastReport; if (!r) return "";
+  var lines = [];
+  lines.push("# Report kontroly zranitelností kódu");
+  lines.push("");
+  lines.push("Datum: " + r.scannedAt.toLocaleString("cs-CZ"));
+  lines.push("Bezpečnostní skóre: " + r.score + " / 100");
+  lines.push("Souborů: " + r.files.length + " · Nálezů: " + r.findings.length);
+  lines.push("");
+  r.findings.forEach(function(f, i){
+    lines.push("## " + (i+1) + ". [" + SEV[f.rule.sev].label + "] " + f.rule.title);
+    lines.push("- Kategorie: " + f.rule.cat);
+    if (f.rule.tag) lines.push("- Zařazení: " + f.rule.tag);
+    lines.push("- Umístění: " + f.file + " (řádky " + (f.lines ? f.lines.join(", ") : f.line) + (f.count > 1 ? ", celkem " + f.count + " výskytů" : "") + ")");
+    if (f.testCtx) lines.push("- Kontext: testovací / ukázkový soubor (poloviční dopad na skóre)");
+    if (f.rule.conf === "overit") lines.push("- Poznámka: heuristický nález, ověřte v kontextu");
+    lines.push("- Kód: `" + f.snippet.replace(/`/g,"'") + "`");
+    lines.push("- Riziko: " + f.rule.why);
+    lines.push("- Oprava: " + f.rule.fix);
+    lines.push("");
+  });
+  if (!r.findings.length) lines.push("Žádné nálezy.");
+  return lines.join("\n");
+}
+function downloadReport(){
+  var blob = new Blob([reportMarkdown()], {type:"text/markdown;charset=utf-8"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "kontrola-zranitelnosti-report.md";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+function copyReport(){
+  var txt = reportMarkdown();
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ setStatus("Report je zkopírovaný do schránky.", "okk"); },
+      function(){ setStatus("Kopírování se nepovedlo — použijte stažení reportu.", "err"); });
+  } else setStatus("Kopírování není v tomhle prohlížeči dostupné — použijte stažení reportu.", "err");
+}
+
+function runScan(files, sourceLabel){
+  if (!files.length){ setStatus("Nenašli jsme žádné soubory ke kontrole. Zkuste jiné soubory nebo vložte kód ručně.", "err"); setProgress(null); return; }
+  setProgress(70);
+  // Krátké pozdržení, ať se stihne vykreslit průběh u velkých projektů.
+  setTimeout(function(){
+    var findings = scanFiles(files);
+    setProgress(100);
+    setTimeout(function(){ setProgress(null); }, 350);
+    setStatus("Hotovo — zkontrolováno ze zdroje: " + sourceLabel + ". Souborů: " + files.length + ", nálezů: " + findings.length + ".", findings.length && (findings.some(function(f){return f.rule.sev==="crit";})) ? "err" : "okk");
+    renderResults(files, findings);
+  }, 30);
+}
+
+/* ---------------- Nahrávání souborů ---------------- */
+var pendingFiles = []; // {name, content}
+
+function readFileList(fileObjs){
+  var jobs = [];
+  var skipped = [];
+  fileObjs.forEach(function(fo){
+    var name = fo.webkitRelativePath || fo.name;
+    var ext = extOf(name);
+    if (!SCANNABLE[ext] && !/(dockerfile|makefile)$/i.test(name)) return;
+    if (/(^|\/)(node_modules|\.git|dist|build|vendor|\.next|__pycache__)(\/|$)/.test(name)) return;
+    if (fo.size > MAX_FILE){ skipped.push(name); return; }
+    jobs.push(fo.text().then(function(text){ return {name:name, content:text}; }).catch(function(){ return null; }));
+  });
+  return Promise.all(jobs).then(function(res){
+    var files = res.filter(Boolean);
+    return {files:files, skipped:skipped};
+  });
+}
+
+function handleFiles(fileObjs){
+  if (!fileObjs.length) return;
+  setStatus("Načítám soubory…", "info"); setProgress(30);
+  readFileList(fileObjs).then(function(out){
+    pendingFiles = out.files;
+    var ul = document.getElementById("fileListUl");
+    ul.innerHTML = "";
+    out.files.slice(0, 60).forEach(function(f){
+      var li = document.createElement("li");
+      li.innerHTML = '<span class="fname"></span><span class="fsize"></span>';
+      li.querySelector(".fname").textContent = f.name;
+      li.querySelector(".fsize").textContent = Math.max(1, Math.round(f.content.length/102.4)/10) + " kB";
+      ul.appendChild(li);
+    });
+    document.getElementById("fileList").className = "filelist" + (out.files.length ? " show" : "");
+    var msg = "Načteno " + out.files.length + " souborů ke kontrole.";
+    if (out.skipped.length) msg += " Přeskočeno kvůli velikosti: " + out.skipped.length + ".";
+    setStatus(msg, "info");
+    runScan(out.files, "nahrané soubory");
+  });
+}
+
+var drop = document.getElementById("dropZone");
+["dragenter","dragover"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("drag"); }); });
+["dragleave","drop"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("drag"); }); });
+drop.addEventListener("drop", function(e){
+  var items = e.dataTransfer.files;
+  handleFiles(Array.prototype.slice.call(items));
+});
+document.getElementById("pickFiles").addEventListener("click", function(){ document.getElementById("fileInput").click(); });
+document.getElementById("pickFolder").addEventListener("click", function(){ document.getElementById("folderInput").click(); });
+document.getElementById("fileInput").addEventListener("change", function(e){ handleFiles(Array.prototype.slice.call(e.target.files)); e.target.value=""; });
+document.getElementById("folderInput").addEventListener("change", function(e){ handleFiles(Array.prototype.slice.call(e.target.files)); e.target.value=""; });
+
+/* ---------------- Vložený kód ---------------- */
+document.getElementById("scanPaste").addEventListener("click", function(){
+  var code = document.getElementById("pasteArea").value;
+  var name = document.getElementById("pasteName").value.trim() || "kod.js";
+  if (!code.trim()){ setStatus("Nejdřív vložte kód do pole výše.", "err"); return; }
+  runScan([{name:name, content:code}], "vložený kód");
+});
+
+/* ---------------- Ukázka ---------------- */
+var DEMO = [
+ {name:"server.js", content:[
+  "const express = require('express');",
+  "const app = express();",
+  "const db = require('./db');",
+  "",
+  "const STRIPE_KEY = 'sk_live_4eC39HqLyjWDarjtT1zdp7dc';",
+  "const JWT_SECRET = 'tajneheslo123';",
+  "",
+  "app.get('/user', (req, res) => {",
+  "  const id = req.query.id;",
+  "  db.query('SELECT * FROM users WHERE id = ' + id, (err, rows) => {",
+  "    res.json(rows);",
+  "  });",
+  "});",
+  "",
+  "app.get('/search', (req, res) => {",
+  "  document.title = req.query.q;",
+  "  el.innerHTML = req.query.q;",
+  "});",
+  "",
+  "app.post('/run', (req, res) => {",
+  "  const { exec } = require('child_process');",
+  "  exec('convert ' + req.body.file + ' out.png');",
+  "});",
+  "",
+  "app.listen(3000, '0.0.0.0');"
+ ].join("\n")},
+ {name:"app.py", content:[
+  "import os, pickle, hashlib",
+  "import requests",
+  "",
+  "API_KEY = 'sk-proj-abcdef1234567890abcdef1234567890'",
+  "DEBUG = True",
+  "",
+  "def login(user, password):",
+  "    h = hashlib.md5(password.encode()).hexdigest()",
+  "    cursor.execute(f\"SELECT * FROM users WHERE name = '{user}' AND hash = '{h}'\")",
+  "",
+  "def load_session(data):",
+  "    return pickle.loads(data)",
+  "",
+  "def fetch(url):",
+  "    return requests.get(url, verify=False).text",
+  "",
+  "os.system('ls ' + os.environ.get('DIR', ''))"
+ ].join("\n")},
+ {name:".env", content:[
+  "DATABASE_URL=postgres://admin:supertajne@db.firma.cz:5432/produkce",
+  "JWT_SECRET=dlouhe-tajemstvi-produkce",
+  "DEBUG=true"
+ ].join("\n")}
+];
+document.getElementById("demoBtn").addEventListener("click", function(){
+  setStatus("Kontroluji ukázkový projekt (3 soubory s naschvál zasetými chybami)…", "info");
+  runScan(DEMO, "ukázkový projekt");
+});
+
+/* ---------------- GitHub ---------------- */
+function parseGithub(input){
+  var s = input.trim().replace(/\.git$/, "");
+  var m = s.match(/github\.com\/([^\/\s]+)\/([^\/\s]+)(?:\/tree\/([^\/\s]+))?/);
+  if (m) return {owner:m[1], repo:m[2], branch:m[3]||null};
+  m = s.match(/^([\w.-]+)\/([\w.-]+)$/);
+  if (m) return {owner:m[1], repo:m[2], branch:null};
+  return null;
+}
+
+document.getElementById("scanGithub").addEventListener("click", function(){
+  var url = document.getElementById("ghUrl").value;
+  var parsed = parseGithub(url);
+  if (!parsed){ setStatus("Tohle nevypadá jako odkaz na GitHub repozitář. Zadejte např. https://github.com/uzivatel/projekt", "err"); return; }
+  var branchInput = document.getElementById("ghBranch").value.trim();
+  var btn = document.getElementById("scanGithub");
+  btn.disabled = true; btn.textContent = "Načítám…";
+  setStatus("Kontaktuji GitHub a stahuji seznam souborů…", "info"); setProgress(10);
+
+  var api = "https://api.github.com/repos/" + encodeURIComponent(parsed.owner) + "/" + encodeURIComponent(parsed.repo);
+  fetch(api, {headers:{"Accept":"application/vnd.github+json"}})
+    .then(function(r){
+      if (r.status === 404) throw new Error("Repozitář nebyl nalezen — buď neexistuje, nebo je soukromý. Soukromé repozitáře nahrajte jako soubory.");
+      if (r.status === 403) throw new Error("GitHub dočasně omezil počet požadavků (rate limit). Zkuste to za pár minut, nebo nahrajte kód jako soubory.");
+      if (!r.ok) throw new Error("GitHub vrátil chybu " + r.status + ".");
+      return r.json();
+    })
+    .then(function(repo){
+      var branch = branchInput || parsed.branch || repo.default_branch || "main";
+      setStatus("Stahuji strom souborů větve " + branch + "…", "info"); setProgress(25);
+      return fetch(api + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", {headers:{"Accept":"application/vnd.github+json"}})
+        .then(function(r){ if (!r.ok) throw new Error("Nepodařilo se načíst větev „" + branch + "“. Zkontrolujte název větve."); return r.json(); })
+        .then(function(tree){ return {tree:tree, branch:branch, repo:repo}; });
+    })
+    .then(function(ctx){
+      var blobs = (ctx.tree.tree||[]).filter(function(t){
+        if (t.type !== "blob") return false;
+        if (t.size > 300*1024) return false;
+        if (!SCANNABLE[extOf(t.path)] && !/(dockerfile|makefile)$/i.test(t.path)) return false;
+        if (/(^|\/)(node_modules|\.git|dist|build|vendor|\.next|__pycache__)(\/|$)/.test(t.path)) return false;
+        return true;
+      });
+      var truncated = blobs.length > 80;
+      blobs = blobs.slice(0, 80);
+      if (!blobs.length) throw new Error("V repozitáři jsme nenašli žádné podporované zdrojové soubory ke kontrole.");
+      setStatus("Stahuji " + blobs.length + " souborů z repozitáře " + ctx.repo.full_name + "…", "info");
+      var done = 0;
+      return Promise.all(blobs.map(function(b){
+        return fetch("https://raw.githubusercontent.com/" + parsed.owner + "/" + parsed.repo + "/" + encodeURIComponent(ctx.branch) + "/" + b.path.split("/").map(encodeURIComponent).join("/"))
+          .then(function(r){ return r.ok ? r.text() : ""; })
+          .catch(function(){ return ""; })
+          .then(function(text){
+            done++; setProgress(25 + Math.round(done/blobs.length*65));
+            return text ? {name:b.path, content:text} : null;
+          });
+      })).then(function(files){
+        return {files:files.filter(Boolean), truncated:truncated, fullName:ctx.repo.full_name};
+      });
+    })
+    .then(function(out){
+      btn.disabled = false; btn.textContent = "Načíst a zkontrolovat";
+      if (out.truncated) setStatus("Repozitář je velký — kontroluje se prvních 80 souborů.", "info");
+      runScan(out.files, "GitHub: " + out.fullName);
+    })
+    .catch(function(err){
+      btn.disabled = false; btn.textContent = "Načíst a zkontrolovat";
+      setProgress(null);
+      setStatus(err.message || "Načtení z GitHubu se nepovedlo.", "err");
+    });
+});
+
+/* ---------------- Info sekce ---------------- */
+document.getElementById("ruleCount").textContent = RULES.length;
+(function(){
+  var grid = document.getElementById("catGrid");
+  var icons = {
+    "Tajemství a klíče":'<path d="M15 7a5 5 0 1 0-4.9 6L7 16.1V19h2.9v-2.9H13V13a5 5 0 0 0 2-6z"/><circle cx="15.5" cy="7.5" r="1" fill="currentColor"/>',
+    "SQL injection":'<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-13"/><path d="M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
+    "Injekce mimo SQL":'<path d="M6 3v7a6 6 0 0 0 12 0V3"/><path d="M9 3h6M12 16v5M9 21h6"/>',
+    "Webové rozhraní a prohlížeč":'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9.5h17M6.5 7.2v.2M9.3 7.2v.2"/>',
+    "XSS (cross-site scripting)":'<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>',
+    "Spouštění kódu a příkazů":'<path d="M5 5h14v14H5z"/><path d="M8 10l3 2-3 2M13 15h4"/>',
+    "Sítě a TLS":'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.3 3.8 5.2 3.8 8.5s-1.3 6.2-3.8 8.5c-2.5-2.3-3.8-5.2-3.8-8.5s1.3-6.2 3.8-8.5z"/>',
+    "Kryptografie a hesla":'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
+    "Autentizace a relace":'<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.4 3.9-5 7-5s5.8 1.6 7 5"/>',
+    "Soubory a deserializace":'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    "Konfigurace a debug":'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+    "Závislosti":'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    "Ostatní":'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/>'
+  };
+  CATEGORIES.forEach(function(cat){
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = '<h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (icons[cat]||icons["Ostatní"]) + '</svg>' + esc(cat) + '<span class="cnt">' + window.__catCounts[cat] + ' pravidel</span></h3><p></p>';
+    var descs = {
+      "Tajemství a klíče":"API klíče, hesla, tokeny a privátní klíče zapsané přímo v kódu nebo v .env — AWS, GitHub, Stripe, Google, OpenAI, SendGrid, npm, Azure a další formáty, včetně tajemství ve fallback hodnotách.",
+      "SQL injection":"Dotazy skládané z uživatelského vstupu místo parametrizovaných dotazů — v JS, Pythonu, PHP, Javě, Go, Ruby i C#, včetně falešných prepared statements.",
+      "Injekce mimo SQL":"NoSQL a LDAP injekce, vkládání do šablon (SSTI), prototype pollution, otevřená přesměrování a dělení HTTP hlaviček.",
+      "Webové rozhraní a prohlížeč":"Odkazy bez noopener, iframe bez sandboxu, externí skripty bez SRI, formuláře přes HTTP a pole pro hesla bez autocomplete.",
+      "XSS (cross-site scripting)":"Neošetřené vypisování dat do HTML — innerHTML, v-html, echo vstupu a podobné vzory.",
+      "Spouštění kódu a příkazů":"eval, shell příkazy skládané ze vstupu a další cesty ke spuštění cizího kódu.",
+      "Sítě a TLS":"Vypnuté ověřování certifikátů, HTTP místo HTTPS, CORS pro všechny a SSRF.",
+      "Kryptografie a hesla":"MD5/SHA-1 i rychlé SHA-2 na hesla, předvídatelná náhoda pro tokeny, slabé šifrovací režimy, pevné IV a soli, krátké klíče.",
+      "Autentizace a relace":"JWT bez ověření, tokeny v localStorage, cookies bez bezpečnostních příznaků, zadní vrátka v podmínkách, tajemství pro session v kódu.",
+      "Soubory a deserializace":"Path traversal, nebezpečné načítání a rozbalování souborů, XXE a deserializace nedůvěryhodných dat v Javě, .NET, PHP i JS.",
+      "Konfigurace a debug":"Zapnutý debug v produkci, vypnuté CSRF, stack trace pro klienta, GraphQL introspection, Actuator, citlivé soubory v projektu.",
+      "Závislosti":"Závislosti bez pevné verze, chybějící lockfile, balíčky stahované přímo z Gitu nebo přes HTTP mimo registr.",
+      "Ostatní":"Zakomentované kontroly oprávnění, polykání chyb, logování citlivých údajů."
+    };
+    card.querySelector("p").textContent = descs[cat] || "";
+    grid.appendChild(card);
+  });
+  var lc = document.getElementById("langChips");
+  var langs = [];
+  Object.keys(LANG_BY_EXT).forEach(function(k){ var v = LANG_BY_EXT[k]; if (langs.indexOf(v)===-1) langs.push(v); });
+  langs.forEach(function(l){ var s = document.createElement("span"); s.textContent = l; lc.appendChild(s); });
+})();
+</script>
+</body>
+</html>
